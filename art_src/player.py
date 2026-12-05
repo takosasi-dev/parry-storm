@@ -1,4 +1,4 @@
-# 自分(弾き返す人)の形・骨・動き(待機・走る・弾く)。render.py が build(kit) を呼ぶ。右(+X)を向く。左向きは Godot の flip_h。
+# 自分(弾き返す人)の形・骨・動き(待機・走る・弾く・跳ぶ・転がる)。render.py が build(kit) を呼ぶ。右(+X)を向く。左向きは Godot の flip_h。
 # 部品は丸と角の丸い箱で、骨に親子付けする(重みは使わない)。手前(-Y)の手足は明るく、奥(+Y)は少し暗い。手前の腕が弾く腕(籠手)。
 # 写し元: knock-chain の art_src/player.py(コミット 242bcba)。服・籠手・襟巻きと、殴るの代わりに弾くの動きにした。
 from palette import PALETTE as P
@@ -80,6 +80,19 @@ def build(kit):
              offset=(0.04, -0.05))
     rig.pose(69, {**guard, "scarf": -55}, offset=(0, -0.03))
 
+    # 跳ぶ(71・73・75、Phase 1): 上る(膝を上げ腕を振り上げる)・頂上(縮こまる)・落ちる(脚を伸ばす)。画面は速さでコマを選ぶ
+    rig.pose(71, {"spine": 8, "head": -6, "arm_n": 140, "fore_n": 25, "arm_f": 115, "fore_f": 30,
+                  "thigh_n": 75, "shin_n": -105, "thigh_f": 15, "shin_f": -55, "scarf": -70}, offset=(0, 0.02))
+    rig.pose(73, {"spine": 14, "head": -8, "arm_n": 95, "fore_n": 45, "arm_f": 80, "fore_f": 50,
+                  "thigh_n": 55, "shin_n": -85, "thigh_f": 35, "shin_f": -75, "scarf": -20}, offset=(0, 0.02))
+    rig.pose(75, {"spine": 4, "head": -2, "arm_n": 60, "fore_n": 40, "arm_f": 40, "fore_f": 40,
+                  "thigh_n": 25, "shin_n": -25, "thigh_f": -10, "shin_f": -20, "scarf": 35}, offset=(0, 0.0))
+    # 転がる(81〜96、Phase 1): 体を丸めて前へ 1 回転する。根の骨(腰)を 45 度ずつ回し、腰を下げる
+    tuck = {"spine": 55, "head": -25, "arm_n": 80, "fore_n": 70, "arm_f": 70, "fore_f": 70,
+            "thigh_n": 115, "shin_n": -140, "thigh_f": 105, "shin_f": -140, "scarf": 20}
+    for k in range(9):
+        rig.pose(81 + 2 * k, {**tuck, "hips": 45 * k}, offset=(0.12, -0.14))
+
     return {
         "size_px": (288, 288),
         "center_m": (0.15, 1.0),  # 画の中心。足元(0, 0)は下から 24 px
@@ -88,5 +101,7 @@ def build(kit):
             "idle": {"start": 1, "end": 24, "step": 2, "loop": True},
             "run": {"start": 31, "end": 46, "step": 2, "loop": True},
             "parry": {"start": 51, "end": 68, "step": 2, "loop": False, "marks": {"parry": 55}},
+            "jump": {"start": 71, "end": 76, "step": 2, "loop": False},
+            "roll": {"start": 81, "end": 96, "step": 2, "loop": False},
         },
     }

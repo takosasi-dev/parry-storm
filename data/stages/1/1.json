@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "1-1",
+  "kind": "normal",
+  "width": 3840,
+  "solids": [
+    { "x": 0, "y": 640, "w": 3840, "h": 80 }
+  ],
+  "player_start": [160, 640],
+  "sections": [
+    { "x0": 0, "x1": 1280, "tutorial": true, "enemies": [
+      { "kind": "turret", "pos": [1020, 586], "pattern": "white_single_slow" }
+    ] },
+    { "x0": 1280, "x1": 2560, "tutorial": true, "enemies": [
+      { "kind": "turret", "pos": [2280, 586], "pattern": "white_single_slow" },
+      { "kind": "turret", "pos": [2400, 586], "pattern": "white_single_slow" }
+    ] },
+    { "x0": 2560, "x1": 3840, "tutorial": true, "enemies": [
+      { "kind": "turret", "pos": [3560, 586], "pattern": "red_red_white_slow" }
+    ] }
+  ],
+  "grade": { "par_seconds": 150 }
+}

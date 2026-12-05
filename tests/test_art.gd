@@ -13,10 +13,12 @@ func test_player_sheet_loads() -> bool:
 	if s.is_empty():
 		return true
 	var f: SpriteFrames = s["frames"]
-	for anim: String in ["idle", "run", "parry"]:
+	for anim: String in ["idle", "run", "parry", "jump", "roll"]:
 		ok(f.has_animation(anim), "動き %s が無い" % anim)
 		ok(f.get_frame_count(anim) >= 2, "動き %s のコマが少ない" % anim)
 	eq(f.get_animation_loop("parry"), false, "弾くは繰り返さない")
+	eq(f.get_frame_count("jump"), 3, "跳ぶは 上る・頂上・落ちる の 3 コマ(stage_view が速さで選ぶ)")
+	eq(f.get_animation_loop("roll"), false, "転がるは繰り返さない")
 	eq(f.get_animation_loop("run"), true, "走るは繰り返す")
 	eq(float(s["scale"]), 0.5, "2 倍で描いて半分で出す(共通 §5.2)")
 	return true

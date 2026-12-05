@@ -22,6 +22,12 @@ const C_WHITE_BULLET := Color("F4F6F8")  # 白い弾(D-6: 丸)
 const C_RING := Color("1FA99A")  # 弾く輪・自分の色
 const C_FLASH := Color("FFFFFF")
 const C_PANEL := Color("2A323C")
+const C_RED_BULLET := Color("E5484D")  # 赤い弾(D-6: とげ)。弾けない
+const C_ENEMY := Color("A7AEBB")  # 形だけの敵(Phase 1)
+const C_ENEMY_DARK := Color("5B6474")
+const C_GATE := Color(0.95, 0.7, 0.24, 0.55)  # 先へ進む壁(D-10)
+const C_SOLID := Color("3A4350")
+const C_BG := Color("161C21")
 
 
 static func color(key: String) -> Color:

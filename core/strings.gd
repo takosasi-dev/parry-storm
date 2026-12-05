@@ -3,13 +3,10 @@
 extends RefCounted
 
 const TITLE := "ParryStorm"
-const SUBTITLE := "弾き返しアクション(仮称)"
-const PHASE0_NOTE := "Phase 0 の試作です。まだ遊べません"
-const MENU := "L: 遅れを測る    C: タイミング合わせ"
 const BACK := "Esc: もどる"
-const ANIM_LABELS := {"idle": "待機", "run": "走る", "parry": "弾く"}
-const LEFT := "(左向き)"
-const SHEET_MISSING := "assets/sprites/player.json を読めない"
+const HINT := "A/D 走る   Space 跳ぶ   J 弾く(W/S/A/D で向き)   K 転がる      L 遅れを測る   C タイミング合わせ"
+const PHASE1_END := "区画 3 まで済み。Phase 1 はここまで      J でもう一度"
+const STAGE_ERROR := "面を読めない: "
 
 const LAT_TITLE := "遅れを測る"
 const LAT_GUIDE := "J(パッドは X か RB)を何回も押す。押すと右の四角が白くなる"
@@ -21,6 +18,14 @@ const CALIB_TITLE := "タイミング合わせ(試作)"
 const CALIB_GUIDE := "弾が体に届く瞬間に J(パッドは X か RB)を押す(8 発)"
 const CALIB_AGAIN := "J でもう一度測る"
 const CALIB_FAILED := "測れなかった(数えられる押しが少ない)"
+
+
+static func multi(count: int) -> String:
+	return "%d 体まとめ" % count
+
+
+static func offset_note(ticks: int) -> String:
+	return "判定のずれ %+d tick" % ticks
 
 
 static func lat_stats(n: int, p50: float, p95: float, top: float) -> String:
