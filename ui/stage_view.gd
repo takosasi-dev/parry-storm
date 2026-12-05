@@ -1,11 +1,12 @@
 # 面の画面: world を経った時間ぶん step し(1 フレームの上限は MAX_STEPS_PER_FRAME)、snapshot を描くだけ。当たりは決めない(INV-2)。
 # 押した瞬間は _input で掴み、そのフレームの最初の tick に渡す(短い押しを落とさない)。events から演出(fx)と音(sfx)を出す。
-# 弾は自分の絵の上に描く(§10: ずれが正の時、体に重なった弾を被弾の確定まで見せる。Q-4)。敵は形だけ(Phase 1)。
+# 弾は自分の絵の上に描く(§10・Q-4)。敵は形だけ(絵は Phase 5)。被弾の止め(D-8)の暗さと囲みは fx の設定に関わらず描く(INV-6)。
 extends Node2D
 
 const B := preload("res://core/balance.gd")
 const S := preload("res://core/strings.gd")
 const World := preload("res://core/world.gd")
+const Kinds := preload("res://core/enemy_kinds.gd")
 const Actor := preload("res://ui/actor.gd")
 const Kit := preload("res://ui/kit.gd")
 const Fx := preload("res://ui/fx.gd")
@@ -21,6 +22,7 @@ var steps_done := 0  # 回した step の数(テストと --smoke が読む)
 var frame_shake := Vector2.ZERO  # このフレームの揺れ(テストが読む)
 var draw_count := 0  # _draw と _draw_top が呼ばれた回数(tools/draw_check.gd が読む)
 var draw_top_count := 0
+var mark_drawn := 0  # 被弾の止めの囲みを描いた回数(tools/draw_check.gd が読む)
 var _acc := 0.0
 var _edge := {"jump": false, "parry": false, "roll": false}
 var _actor: AnimatedSprite2D
@@ -36,13 +38,13 @@ func _ready() -> void:
 		_actor = Actor.new()
 		add_child(_actor)
 		_actor.setup(sheet, "idle", 1)
-	_top = Node2D.new()  # 自分の絵の上に描く物(弾・輪・まとめの数)
+	_top = Node2D.new()  # 自分の絵の上に描く物(弾・輪・まとめの数・被弾の止め)
 	add_child(_top)
 	_top.draw.connect(_draw_top)
 	Kit.label(self, S.HINT, Vector2(0, 690), 15, Kit.C_DIM)
 	if offset != 0:
-		Kit.label(self, S.offset_note(offset), Vector2(20, 12), 18, Kit.C_TEXT, HORIZONTAL_ALIGNMENT_LEFT, 400.0)
-	_end = Kit.label(self, S.PHASE1_END, Vector2(0, 300), 30)
+		Kit.label(self, S.offset_note(offset), Vector2(20, 40), 18, Kit.C_TEXT, HORIZONTAL_ALIGNMENT_LEFT, 400.0)
+	_end = Kit.label(self, "", Vector2(0, 300), 30)
 	restart()
 
 
@@ -81,8 +83,13 @@ func _process(delta: float) -> void:
 		world.step(held_input(i == 0))
 		steps_done += 1
 		for e: Dictionary in world.events():
+			if e["type"] == "respawn":
+				e["pos"] = world.player.center()
 			fx.on_event(e, now)
 			_sound(e)
+			if e["type"] == "stage_clear":
+				@warning_ignore("integer_division")
+				_end.text = S.stage_clear(e["grade"], e["hurts"], e["multi"], int(e["ticks"]) / B.TICK_HZ)
 	if n > 0:
 		for k: String in _edge:
 			_edge[k] = false
@@ -109,7 +116,11 @@ func _sound(e: Dictionary) -> void:
 				sfx.play("kill")
 		"multi_kill":
 			sfx.play("multi", 2 * (int(e["count"]) - 2))  # 数が増えるほど音程を上げる
-		"section_clear":
+		"shield":
+			sfx.play("parry", -5)
+		"rally":
+			sfx.play("perfect", 2 * int(e["level"]))  # 段が上がるほど音程を上げる(FR-10)
+		"section_clear", "stage_clear":
 			sfx.play("clear")
 
 
@@ -137,7 +148,9 @@ func _place_actor(now: int) -> void:
 		want = "idle"
 	var started := core_anim == "parry" and _last_anim != "parry"
 	_last_anim = core_anim
-	if started:
+	if world.freeze_left > 0:  # 被弾の止めの間は絵も止める
+		_actor.pause()
+	elif started:
 		_play("parry")
 	elif _actor.animation == "parry" and _actor.is_playing() and want in ["idle", "run"]:
 		pass  # 構え(100 ms)より絵の動きが長いので、走る・待機の間は最後まで見せる
@@ -148,7 +161,7 @@ func _place_actor(now: int) -> void:
 	elif _actor.animation != want or not _actor.is_playing():
 		_play(want)
 	@warning_ignore("integer_division")
-	var blink := p.invuln > 0 and (now / B.BLINK_MS) % 2 == 0
+	var blink := p.invuln > 0 and world.freeze_left == 0 and (now / B.BLINK_MS) % 2 == 0
 	_actor.modulate = Color(1, 1, 1, 0.35 if blink else 1.0)
 	if p.whiff_left > 0:
 		_actor.modulate = Color(0.6, 0.6, 0.65, _actor.modulate.a)
@@ -171,6 +184,13 @@ func gate_screen_rect() -> Rect2:
 	return Rect2(to_screen(Vector2(float(g) - B.GATE_W, 0.0)), Vector2(B.GATE_W, B.SCREEN_H))
 
 
+## 被弾の止めで囲む輪 {center, radius}(画面の座標)。止めの間だけ。fx の揺れ・光の設定を見ない(INV-6)。
+func hurt_ring() -> Dictionary:
+	if world.freeze_left <= 0 or world.hurt_mark.is_empty():
+		return {}
+	return {"center": world.hurt_mark["pos"] - Vector2(world.camera_x, 0.0), "radius": float(world.hurt_mark["radius"]) + B.HURT_MARK_PAD}
+
+
 func _draw() -> void:
 	draw_count += 1
 	draw_rect(Rect2(0, 0, B.SCREEN_W, B.SCREEN_H), Kit.C_BG)
@@ -179,25 +199,81 @@ func _draw() -> void:
 		draw_rect(Rect2(r.position + cam, r.size), Kit.C_SOLID)
 	if world.gate_x() != null:
 		draw_rect(gate_screen_rect(), Kit.C_GATE)
-	var target := world.player.center()
+	var target := world.player.center() + cam
 	for e: Dictionary in world.enemies:
 		if e["hp"] > 0:
-			_draw_turret(self, e["pos"] + cam, float(e["radius"]), target + cam, Kit.C_ENEMY)
+			_draw_telegraph(e, e["pos"] + cam, target)
+			_draw_enemy(self, e["kind"], e["pos"] + cam, float(e["radius"]), int(e["facing"]), target, Kit.C_ENEMY)
+			if B.ENEMY_HP[e["kind"]] > 1:  # 体力 2 の敵は残りを点で
+				for i in int(e["hp"]):
+					draw_circle(e["pos"] + cam + Vector2(-8.0 + 16.0 * i, -float(e["radius"]) - 14.0), 4.0, Kit.C_TEXT)
 	var now := Time.get_ticks_msec()
 	for f: Dictionary in fx.flashes:  # 倒した敵を白で塗って重ねる(光を切ると出さない)
 		var a := fx.flash_alpha(f, now)
 		if a > 0.0:
-			_draw_turret(self, f["pos"] + cam, B.ENEMY_RADIUS[f["kind"]], target + cam, Color(Kit.C_FLASH, a))
+			_draw_enemy(self, f["kind"], f["pos"] + cam, B.ENEMY_RADIUS[f["kind"]], -1, target, Color(Kit.C_FLASH, a))
+	# 体力と区画
+	for i in B.PLAYER_HP:
+		var c := Vector2(28.0 + 26.0 * i, 24.0)
+		if i < world.player.hp:
+			draw_circle(c, 9.0, Kit.C_HP)
+		draw_arc(c, 9.0, 0.0, TAU, 20, Kit.C_TEXT, 2.0)
+	var sec_text := S.section(mini(world.cleared, world.sections.size() - 1), world.sections.size())
+	draw_string(ThemeDB.fallback_font, Vector2(B.SCREEN_W - 220.0, 32.0), sec_text, HORIZONTAL_ALIGNMENT_RIGHT, 200.0, 18, Kit.C_DIM)
 
 
-## 砲台の形: 床まで伸びる柱・丸い胴・自分へ向く砲身。
-func _draw_turret(ci: CanvasItem, c: Vector2, r: float, target: Vector2, col: Color) -> void:
-	var floor_y := c.y + 54.0
-	ci.draw_rect(Rect2(c.x - r * 0.35, c.y, r * 0.7, floor_y - c.y), Color(Kit.C_ENEMY_DARK, col.a))
+## 撃つ前の予兆(§9.6・§9.10)。sniper は自分へ伸びる照準の線、他は敵を囲んで縮む輪。どちらも撃つ時刻が近いほど濃い。
+func _draw_telegraph(e: Dictionary, c: Vector2, target: Vector2) -> void:
+	var t := int(e["telegraph"])
+	if t <= 0:
+		return
+	var total := float(Kinds.telegraph_ticks(e["kind"]))
+	var k := 1.0 - t / total  # 0 → 1(撃つ直前)
+	if e["kind"] == "sniper":
+		var dir := (target - c).normalized()
+		draw_line(c, c + dir * B.SCREEN_W * 1.5, Color(Kit.C_WARN, 0.25 + 0.6 * k), 1.0 + 2.0 * k)
+	else:
+		draw_arc(c, float(e["radius"]) + 6.0 + 20.0 * (1.0 - k), 0.0, TAU, 32, Color(Kit.C_WARN, 0.2 + 0.6 * k), 2.0)
+
+
+## 敵の形(Phase 5 で Blender の絵に替える)。c は体の中心、床は c.y + 54 あたり。
+func _draw_enemy(ci: CanvasItem, kind: String, c: Vector2, r: float, facing: int, target: Vector2, col: Color) -> void:
+	var dark := Color(Kit.C_ENEMY_DARK, col.a)
 	var aim := (target - c).normalized()
-	ci.draw_line(c, c + aim * r * 1.5, col, r * 0.55)
-	ci.draw_circle(c, r, col)
-	ci.draw_arc(c, r, 0.0, TAU, 32, Color(Kit.C_ENEMY_DARK, col.a), 3.0)
+	match kind:
+		"walker", "shielder":  # 脚 2 本で歩く
+			ci.draw_line(c + Vector2(-r * 0.4, r * 0.5), c + Vector2(-r * 0.6, 54.0), dark, 5.0)
+			ci.draw_line(c + Vector2(r * 0.4, r * 0.5), c + Vector2(r * 0.6, 54.0), dark, 5.0)
+			ci.draw_line(c, c + aim * r * 1.3, col, r * 0.4)
+			ci.draw_circle(c, r, col)
+			ci.draw_circle(c + Vector2(facing * r * 0.45, -r * 0.2), r * 0.18, dark)  # 目で向きを見せる
+			if kind == "shielder":  # 盾は向いている側
+				ci.draw_line(c + Vector2(facing * r * 1.15, -r * 1.3), c + Vector2(facing * r * 1.15, r * 1.3), Color(Kit.C_SHIELD, col.a), 9.0)
+		"heavy_gun":  # 低く広い台と太い砲身
+			ci.draw_rect(Rect2(c.x - r, c.y, r * 2.0, 60.0), dark)
+			ci.draw_line(c, c + aim * r * 1.7, col, r * 0.8)
+			ci.draw_circle(c, r, col)
+			ci.draw_arc(c, r * 0.6, 0.0, TAU, 24, dark, 3.0)
+		"splitter":  # 宙に浮く菱形と 3 つの粒
+			var pts := PackedVector2Array([c + Vector2(0, -r * 1.3), c + Vector2(r, 0), c + Vector2(0, r * 1.3), c + Vector2(-r, 0)])
+			ci.draw_colored_polygon(pts, col)
+			for i in 3:
+				ci.draw_circle(c + Vector2.UP.rotated(TAU * i / 3.0) * r * 0.45, r * 0.2, dark)
+		"orb_mage":  # 衣(三角)と頭と、手元の玉
+			var robe := PackedVector2Array([c + Vector2(0, -r * 0.6), c + Vector2(r * 1.1, 60.0), c + Vector2(-r * 1.1, 60.0)])
+			ci.draw_colored_polygon(robe, dark)
+			ci.draw_circle(c + Vector2(0, -r * 0.6), r * 0.6, col)
+			ci.draw_circle(c + aim * r * 1.2, r * 0.45, Color(Kit.C_ORB_BULLET, col.a))
+		"sniper":  # 三脚と長く細い砲身
+			ci.draw_line(c, c + Vector2(-r * 0.8, 54.0), dark, 4.0)
+			ci.draw_line(c, c + Vector2(r * 0.8, 54.0), dark, 4.0)
+			ci.draw_line(c, c + aim * r * 2.6, col, r * 0.3)
+			ci.draw_circle(c, r * 0.8, col)
+		_:  # turret: 床まで伸びる柱・丸い胴・自分へ向く砲身
+			ci.draw_rect(Rect2(c.x - r * 0.35, c.y, r * 0.7, 54.0), dark)
+			ci.draw_line(c, c + aim * r * 1.5, col, r * 0.55)
+			ci.draw_circle(c, r, col)
+			ci.draw_arc(c, r, 0.0, TAU, 32, dark, 3.0)
 
 
 func _draw_top() -> void:
@@ -212,18 +288,27 @@ func _draw_top() -> void:
 		var col := Kit.C_FLASH if s["perfect"] else Kit.C_RING
 		_top.draw_arc(to_screen(s["pos"]), r, 0.0, TAU, 40, Color(col, 1.0 - t), 6.0 if s["perfect"] else 3.0)
 	for b: Dictionary in world.bullets.list:
-		_draw_bullet(b)
+		_draw_bullet(to_screen(b["pos"]), b)
 	for pop: Dictionary in fx.popups:
 		var t := float(now - int(pop["at"])) / B.POPUP_MS
 		var at := to_screen(pop["pos"]) + Vector2(-200.0, -60.0 - 40.0 * t)
 		var f := ThemeDB.fallback_font
 		_top.draw_string_outline(f, at, pop["text"], HORIZONTAL_ALIGNMENT_CENTER, 400.0, 44, 8, Color(Kit.C_BG, 1.0 - t))
 		_top.draw_string(f, at, pop["text"], HORIZONTAL_ALIGNMENT_CENTER, 400.0, 44, Color(Kit.C_TEXT, 1.0 - t))
+	# 被弾の止め(D-8): 画面を暗くし、当たった弾をその形で描き直して囲む。揺れ・光の設定に関わらず出す(INV-6)
+	var ring := hurt_ring()
+	if not ring.is_empty():
+		mark_drawn += 1
+		_top.draw_rect(Rect2(0, 0, B.SCREEN_W, B.SCREEN_H), Color(Kit.C_BG, B.HURT_DIM))
+		var m: Dictionary = world.hurt_mark
+		_draw_bullet(ring["center"], {"kind": m["kind"], "radius": m["radius"], "vel": m["vel"], "owner": "enemy", "level": 1, "perfect": false})
+		_top.draw_arc(ring["center"], ring["radius"], 0.0, TAU, 40, Kit.C_MARK, 4.0)
+		_top.draw_arc(ring["center"], ring["radius"] + 8.0, 0.0, TAU, 40, Color(Kit.C_MARK, 0.5), 2.0)
 
 
-## 弾は形で見分ける(D-6): 白 = 丸、赤 = とげ、返した弾 = 自分の色(青緑)と尾。
-func _draw_bullet(b: Dictionary) -> void:
-	var c := to_screen(b["pos"])
+## 弾は形で見分ける(D-6): 白 = 丸、赤 = とげ、重い = 二重の輪、分かれる = 三つ葉、大玉 = 大きい丸に縞。
+## 返した弾 = 自分の色(青緑)と尾。打ち合いで段が上がった弾は、段の数だけ外に輪を重ねる(FR-10)。
+func _draw_bullet(c: Vector2, b: Dictionary) -> void:
 	var r: float = b["radius"]
 	var line := Kit.color("line")
 	if b["owner"] == "player":
@@ -231,13 +316,32 @@ func _draw_bullet(b: Dictionary) -> void:
 		_top.draw_line(c, c + back * r * 4.0, Color(Kit.C_RING, 0.45), r * 1.2)
 		_top.draw_circle(c, r, Kit.C_RING)
 		_top.draw_arc(c, r, 0.0, TAU, 24, Kit.C_FLASH if b["perfect"] else line, 2.0)
-	elif b["kind"] == "red":
-		var pts := PackedVector2Array()
-		for i in 16:
-			pts.append(c + Vector2.RIGHT.rotated(TAU * i / 16.0) * (r * 1.35 if i % 2 == 0 else r * 0.8))
-		_top.draw_colored_polygon(pts, Kit.C_RED_BULLET)
-		pts.append(pts[0])
-		_top.draw_polyline(pts, line, 2.0)
 	else:
-		_top.draw_circle(c, r, Kit.C_WHITE_BULLET)
-		_top.draw_arc(c, r, 0.0, TAU, 24, line, 2.0)
+		match b["kind"]:
+			"red":
+				var pts := PackedVector2Array()
+				for i in 16:
+					pts.append(c + Vector2.RIGHT.rotated(TAU * i / 16.0) * (r * 1.35 if i % 2 == 0 else r * 0.8))
+				_top.draw_colored_polygon(pts, Kit.C_RED_BULLET)
+				pts.append(pts[0])
+				_top.draw_polyline(pts, line, 2.0)
+			"heavy":
+				_top.draw_circle(c, r, Kit.C_HEAVY_BULLET)
+				_top.draw_arc(c, r, 0.0, TAU, 24, line, 2.0)
+				_top.draw_arc(c, r * 0.55, 0.0, TAU, 20, line, 2.0)
+			"split":
+				for i in 3:
+					var leaf := c + Vector2.UP.rotated(TAU * i / 3.0) * r * 0.5
+					_top.draw_circle(leaf, r * 0.6, Kit.C_SPLIT_BULLET)
+					_top.draw_arc(leaf, r * 0.6, 0.0, TAU, 16, line, 1.5)
+			"orb":
+				_top.draw_circle(c, r, Kit.C_ORB_BULLET)
+				for k: float in [-0.5, 0.0, 0.5]:  # 縞(円の中の弦)
+					var half := r * sqrt(1.0 - k * k)
+					_top.draw_line(c + Vector2(-half, k * r), c + Vector2(half, k * r), line, 2.0)
+				_top.draw_arc(c, r, 0.0, TAU, 32, line, 2.0)
+			_:
+				_top.draw_circle(c, r, Kit.C_WHITE_BULLET)
+				_top.draw_arc(c, r, 0.0, TAU, 24, line, 2.0)
+	for i in int(b["level"]) - 1:
+		_top.draw_arc(c, r + 5.0 + 5.0 * i, 0.0, TAU, 24, Kit.C_WARN, 2.0)

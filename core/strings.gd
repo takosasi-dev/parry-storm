@@ -5,7 +5,6 @@ extends RefCounted
 const TITLE := "ParryStorm"
 const BACK := "Esc: もどる"
 const HINT := "A/D 走る   Space 跳ぶ   J 弾く(W/S/A/D で向き)   K 転がる      L 遅れを測る   C タイミング合わせ"
-const PHASE1_END := "区画 3 まで済み。Phase 1 はここまで      J でもう一度"
 const STAGE_ERROR := "面を読めない: "
 
 const LAT_TITLE := "遅れを測る"
@@ -18,6 +17,23 @@ const CALIB_TITLE := "タイミング合わせ(試作)"
 const CALIB_GUIDE := "弾が体に届く瞬間に J(パッドは X か RB)を押す(8 発)"
 const CALIB_AGAIN := "J でもう一度測る"
 const CALIB_FAILED := "測れなかった(数えられる押しが少ない)"
+
+
+static func stage_clear(grade: String, hurts: int, multis: int, seconds: int) -> String:
+	@warning_ignore("integer_division")
+	return "面クリア   評価 %s   被弾 %d   まとめ %d   時間 %d:%02d      J でもう一度" % [grade, hurts, multis, seconds / 60, seconds % 60]
+
+
+static func section(index: int, total: int) -> String:
+	return "区画 %d / %d" % [index + 1, total]
+
+
+static func respawn(index: int) -> String:
+	return "区画 %d の入口から" % (index + 1)
+
+
+static func rally(level: int) -> String:
+	return "打ち合い 段 %d" % level
 
 
 static func multi(count: int) -> String:

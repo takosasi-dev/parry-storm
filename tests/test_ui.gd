@@ -1,5 +1,5 @@
 # 演出と画面のテスト(窓なし): 揺れ 0 でカメラが動かない・光を切ったら白を重ねない(共通 §4)・同じ音を同じフレームに重ねない・
-# 面の画面が経った時間ぶん step する(1 フレームの上限つき)・そのフレームに押して離した押しを最初の tick に渡す。
+# 面の画面が経った時間ぶん step する(1 フレームの上限つき)・そのフレームに押して離した押しを最初の tick に渡す・揺れ 0 と光なしでも被弾の止めと囲み(AC-9・INV-6)。
 extends "res://tests/suite.gd"
 
 const B := preload("res://core/balance.gd")
@@ -143,5 +143,37 @@ func test_actor_follows_roll() -> bool:
 	ok(v.world.player.roll_left > 0, "転がった")
 	eq(v._actor.animation, &"roll", "転がるの絵")
 	ok(v._actor.speed_scale > 1.0, "転がるの絵を ROLL_TICKS に合わせて速める: %f" % v._actor.speed_scale)
+	v.free()
+	return true
+
+
+## AC-9・INV-6: 揺れ 0・白い光なしでも、被弾の後 HURT_FREEZE_TICKS の間 core の tick が進まず、当たった弾を囲む輪を出す。
+func test_ac9_freeze_and_mark_without_shake_or_flash() -> bool:
+	var v := _view()
+	v.fx.flash_on = false
+	v._process(1.0 / 60.0)
+	var w = v.world
+	var c: Vector2 = w.player.center()
+	w.bullets.spawn("white", c + Vector2(30, 0), Vector2(-240, 0), 1, 0)
+	var t := -1
+	for i in 10:
+		v._process(1.0 / 120.0)
+		if w.freeze_left > 0:
+			t = w.tick
+			break
+	ok(t >= 0, "被弾した")
+	var ring: Dictionary = v.hurt_ring()
+	ok(not ring.is_empty(), "揺れ 0・光なしでも囲む輪がある")
+	if not ring.is_empty():
+		ok(ring["center"].distance_to(v.to_screen(w.hurt_mark["pos"])) < 0.01, "輪は当たった弾の所")
+	var frames := 0
+	while w.freeze_left > 0 and frames < 200:
+		v._process(1.0 / 120.0)
+		frames += 1
+		if w.freeze_left > 0:
+			eq(w.tick, t, "止めの間 tick が進まない")
+	eq(frames, B.HURT_FREEZE_TICKS, "止めの長さ(1 フレーム 1 tick)")
+	ok(v.hurt_ring().is_empty(), "止めが明けたら輪は消える")
+	eq(v.frame_shake, Vector2.ZERO, "揺れ 0 のまま")
 	v.free()
 	return true

@@ -18,14 +18,15 @@ func _stage() -> Dictionary:
 	return got["stage"]
 
 
-func test_bot_clears_sections_1_to_3() -> bool:
+func test_bot_clears_all_sections() -> bool:
 	var w := World.new(_stage(), 1, 0)
 	var bot := Bot.new()
 	var r := bot.play(w, B.SMOKE_MAX_TICKS)
 	var ev: Array = r["events"]
-	eq(w.state(), "cleared", "区画 3 まで済む(%d step)" % r["steps"])
-	eq(Bot.count(ev, "section_clear"), 3, "区画が済んだ数")
-	eq(ev.filter(func(e: Dictionary) -> bool: return e["type"] == "section_clear").map(func(e: Dictionary) -> int: return e["index"]), [0, 1, 2], "区画は順に済む")
+	var n: int = w.sections.size()
+	eq(w.state(), "cleared", "最後の区画まで済む(%d step)" % r["steps"])
+	eq(Bot.count(ev, "section_clear"), n, "区画が済んだ数")
+	eq(ev.filter(func(e: Dictionary) -> bool: return e["type"] == "section_clear").map(func(e: Dictionary) -> int: return e["index"]), range(n), "区画は順に済む")
 	ok(ev.any(func(e: Dictionary) -> bool: return e["type"] == "parry" and not e["perfect"]), "普通で返した")
 	ok(Bot.count(ev, "roll") >= 1, "赤を転がって避けた")
 	eq(Bot.count(ev, "hurt"), 0, "bot は被弾しない")
@@ -98,18 +99,18 @@ func test_gate_blocks_until_section_clear() -> bool:
 
 
 func test_section3_red_and_white_never_arrive_together() -> bool:
-	# (a) 詰まない: 1-1 の敵は全部、白を撃つ(普通で返せば自分の弾で倒せる)
-	for sec: Dictionary in _stage()["sections"]:
+	# (a) 詰まない: 1-1 の区画 1〜3 の敵は全部、白を撃つ(普通で返せば自分の弾で倒せる)
+	for sec: Dictionary in _stage()["sections"].slice(0, 3):
 		for en: Dictionary in sec["enemies"]:
 			var k: Variant = en["pattern_data"]["bullet"]
 			ok((k is Array and "white" in k) or k == "white", "白を撃たない敵がいる: %s" % en["pattern"])
-	# (b) 赤と白が同時に輪の中に入らない(bot が遊ぶ間ずっと見る)
+	# (b) 区画 3 で、赤と白が同時に輪の中に入らない(bot が遊ぶ間ずっと見る)
 	var w := World.new(_stage(), 1, 0)
 	var bot := Bot.new()
 	var both := 0
 	var reds := 0
 	for i in B.SMOKE_MAX_TICKS:
-		if w.all_cleared():
+		if w.cleared > 2:
 			break
 		w.step(bot.decide(w))
 		var c := w.player.center()

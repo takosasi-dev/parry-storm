@@ -1,5 +1,6 @@
 # 面の json(data/stages/<区域>/<番号>.json、§9.4)の読み込みと検査。撃ち方は面が指す名前で pattern_store から読む。
-# 検査: 版・id・幅・床・始めの位置・区画(左から右へ並び重ならない)・敵の種類と撃ち方がある・区画ごとの弾の見積 ≤ MAX_BULLETS(INV-5)。
+# 検査: 版・id・幅・床・始めの位置・区画(左から右へ並び重ならない)・敵の種類と撃ち方がある・撃つ間隔 ≥ その敵の予兆の長さ・
+# 評価の s_multi・区画ごとの弾の見積 ≤ MAX_BULLETS(INV-5)。
 # 通らない面は読まない(§10)。返す面の敵には、読んだ撃ち方を "pattern_data" に入れる。
 extends RefCounted
 
@@ -42,6 +43,9 @@ static func from_dict(doc: Dictionary) -> Dictionary:
 		for r: Variant in solids:
 			if not (r is Dictionary and r.has_all(["x", "y", "w", "h"])):
 				e.append("solids の形が違う")
+	var g: Variant = s.get("grade", null)
+	if not (g is Dictionary and int(g.get("s_multi", -1)) >= 0):
+		e.append("grade.s_multi が無い")
 	var start: Variant = s.get("player_start", null)
 	if not (start is Array and start.size() == 2):
 		e.append("player_start が [x, y] でない")
@@ -69,7 +73,14 @@ static func from_dict(doc: Dictionary) -> Dictionary:
 				e.append_array(got["errors"])
 				continue
 			en["pattern_data"] = got["pattern"]
+			if en.get("kind", "") in Kinds.KINDS and too_fast(en["kind"], got["pattern"]):
+				e.append("区画 %d: %s の撃つ間隔が予兆の長さより短い" % [i + 1, en["kind"]])
 			count += Patterns.estimate(got["pattern"])
 		if count > B.MAX_BULLETS:
 			e.append("区画 %d: 弾の見積 %d が上限 %d を超える" % [i + 1, count, B.MAX_BULLETS])
 	return {"ok": e.is_empty(), "stage": s if e.is_empty() else {}, "errors": e}
+
+
+## 撃つ間隔がその敵の予兆の長さ(TELEGRAPH_MIN_TICKS 以上)より短いか。短いと予兆を出し切れない。
+static func too_fast(kind: String, pattern: Dictionary) -> bool:
+	return int(pattern["interval_ticks"]) < Kinds.telegraph_ticks(kind)

@@ -9,7 +9,7 @@ const Patterns := preload("res://core/pattern_store.gd")
 func _base() -> Dictionary:
 	return {"version": 1, "id": "t", "kind": "normal", "width": 2560,
 		"solids": [{"x": 0, "y": 640, "w": 2560, "h": 80}], "player_start": [160, 640],
-		"sections": [{"x0": 0, "x1": 1280, "tutorial": true, "enemies": [{"kind": "turret", "pos": [1000, 586], "pattern": "white_single_slow"}]}]}
+		"sections": [{"x0": 0, "x1": 1280, "tutorial": true, "enemies": [{"kind": "turret", "pos": [1000, 586], "pattern": "white_single_slow"}]}], "grade": {"par_seconds": 60, "s_multi": 0}}
 
 
 func test_ac2_all_bundled_data_passes() -> bool:
@@ -29,7 +29,8 @@ func test_ac2_all_bundled_data_passes() -> bool:
 	ok(stages >= 1 and patterns >= 2, "面 %d・撃ち方 %d" % [stages, patterns])
 	var s: Dictionary = StageStore.load_stage(1, 1)["stage"]
 	eq(s["id"], "1-1", "1-1 の id")
-	eq(s["sections"].size(), 3, "Phase 1 の 1-1 は区画 1〜3")
+	eq(s["sections"].size(), 9, "Phase 2 の 1-1 は区画 1〜9(区画 4 から体力が減る。区画 5〜9 は新しい敵 1 種ずつ。見切りが要る重砲は区画 9)")
+	eq(s["sections"].map(func(c: Dictionary) -> bool: return bool(c.get("tutorial", false))), [true, true, true, false, false, false, false, false, false], "区画 1〜3 だけ tutorial(§1)")
 	return true
 
 
@@ -43,6 +44,7 @@ func test_bad_stages_rejected() -> bool:
 		"無い撃ち方": func(s: Dictionary) -> void: s["sections"][0]["enemies"][0]["pattern"] = "nothing",
 		"区画の外の敵": func(s: Dictionary) -> void: s["sections"][0]["enemies"][0]["pos"] = [1500, 586],
 		"区画が無い": func(s: Dictionary) -> void: s["sections"] = [],
+		"評価の s_multi が無い": func(s: Dictionary) -> void: s["grade"] = {"par_seconds": 60},
 	}
 	for case_name: String in cases:
 		var s := _base()
@@ -78,4 +80,24 @@ func test_bad_patterns_rejected() -> bool:
 	var arr := good.duplicate()
 	arr["bullet"] = ["red", "white"]
 	eq(Patterns.validate(arr, "x"), [], "弾の種類の配列(順に撃つ)")
+	return true
+
+
+func test_interval_shorter_than_telegraph_rejected() -> bool:
+	var p: Dictionary = Patterns.load_pattern("sniper_fast")["pattern"].duplicate()
+	ok(not StageStore.too_fast("sniper", p), "sniper_fast(間隔 220)は通る")
+	p["interval_ticks"] = 60
+	ok(StageStore.too_fast("sniper", p), "sniper の予兆 72 より短い間隔は落とす")
+	ok(not StageStore.too_fast("turret", p), "turret の予兆 48 なら 60 は通る")
+	p["interval_ticks"] = B.TELEGRAPH_MIN_TICKS - 1
+	for kind: String in preload("res://core/enemy_kinds.gd").KINDS:
+		ok(StageStore.too_fast(kind, p), "%s: 予兆の最短より短い間隔を落とす" % kind)
+	return true
+
+
+func test_split_estimate_counts_three() -> bool:
+	var p: Dictionary = Patterns.load_pattern("split_single")["pattern"]
+	var q := p.duplicate()
+	q["bullet"] = "white"
+	eq(Patterns.estimate(p), Patterns.estimate(q) * 3, "分かれる弾は 3 発に数える")
 	return true

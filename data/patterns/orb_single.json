@@ -1,0 +1,1 @@
+{ "version": 1, "name": "orb_single", "bullet": "orb", "speed": 150, "count": 1, "spread_deg": 0, "interval_ticks": 240, "aim": "player" }

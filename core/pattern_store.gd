@@ -1,5 +1,5 @@
 # 撃ち方の json(data/patterns/<名前>.json、§9.7)の読み込みと検査。面が指す名前で 1 つずつ読む。
-# 検査: 版・名前とファイル名・弾の種類・速さ・数・広がり・間隔・狙い。弾の種類は Phase 1 で作った白と赤だけ。
+# 検査: 版・名前とファイル名・弾の種類(5 種)・速さ・数・広がり・間隔・狙い。予兆の長さとの比べは撃つ敵で決まるので stage_store。
 extends RefCounted
 
 const B := preload("res://core/balance.gd")
@@ -47,6 +47,9 @@ static func validate(p: Dictionary, pattern_name: String) -> Array:
 
 
 ## §9.8 の見積: 撃つたびに count 発、弾が画面の端から端(対角)を抜けるまで残るとして、同時にある弾の最大の数。
+## 分かれる弾は返すと 3 つになるので 3 発に数える(FR-9)。
 static func estimate(p: Dictionary) -> int:
 	var life := ceili(Vector2(B.SCREEN_W, B.SCREEN_H).length() / float(p["speed"]) * B.TICK_HZ)
-	return int(p["count"]) * ceili(float(life) / int(p["interval_ticks"]))
+	var kinds: Variant = p["bullet"]
+	var each := 3 if "split" in (kinds if kinds is Array else [kinds]) else 1
+	return int(p["count"]) * each * ceili(float(life) / int(p["interval_ticks"]))

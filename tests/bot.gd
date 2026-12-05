@@ -1,6 +1,7 @@
 # 自動で遊ぶ相手(テストと --smoke が使う。書き出しにも入れる)。world を見て決めた決まりで押し、押した列を record に残す。
 # 普通の区画では弾が輪に入った tick に押し(普通)、perfect の区画では残り tick が PERFECT_TICKS - 2 で押して右へ返す(見切り)。
-# 赤い弾は残り ROLL_AT tick で転がる。区画が済んだら次の区画の立つ所まで歩く。bench は §8.2 の「弾 300 発の step の時間」。
+# 重い弾はいつも残り PERFECT_TICKS - 2 まで待って見切りで返す(D-7)。赤い弾は残り ROLL_AT tick で転がる。区画が済んだら次の区画の立つ所まで歩く。
+# passive なら、体力の減る区画で一度倒れて戻る(respawn)までは弾かず転がらない(被弾・やり直し・評価の確かめ)。bench は §8.2 の「弾 300 発の step の時間」。
 extends RefCounted
 
 const B := preload("res://core/balance.gd")
@@ -13,6 +14,7 @@ const STAND := 660.0  # 区画の左端からここまで歩いて立つ(画面�
 const ROLL_AT := 10
 
 var perfect_sections: Array = [1]  # 見切りを狙う区画(0 始まり)。1-1 の区画 2
+var passive := false  # true の間は、体力の減る区画で何もしない(play が respawn を見たら false に戻す)
 var record: Array = []
 var kinds := {}  # 見た弾の id → 種類
 
@@ -30,6 +32,8 @@ func decide(w: World) -> Dictionary:
 	# 見切りを狙うのは、その区画に入ってから(前の区画の残りの弾は普通で返す)
 	var perfect: bool = w.cleared in perfect_sections and p.pos.x >= float(w.sections[w.cleared]["x0"])
 	var free := p.stance_left == 0 and p.whiff_left == 0 and p.roll_left == 0
+	if passive and not w.in_tutorial():
+		return inp
 	for b: Dictionary in w.bullets.list:
 		if b["owner"] != "enemy":
 			continue
@@ -42,7 +46,8 @@ func decide(w: World) -> Dictionary:
 			continue
 		if c.distance_to(b["pos"]) > B.PARRY_RADIUS or not free:
 			continue
-		if not perfect or int(r) + w.offset <= B.PERFECT_TICKS - 2:
+		var wait: bool = perfect or b["kind"] == "heavy"
+		if not wait or int(r) + w.offset <= B.PERFECT_TICKS - 2:
 			inp["parry"] = true
 			if perfect:
 				inp["move_x"] = 1  # 前(右)へ返す
@@ -58,6 +63,8 @@ func play(w: World, max_steps: int) -> Dictionary:
 		record.append(inp)
 		w.step(inp)
 		events.append_array(w.events())
+		if passive and w.events().any(func(e: Dictionary) -> bool: return e["type"] == "respawn"):
+			passive = false
 		steps += 1
 	return {"steps": steps, "events": events, "record": record}
 
@@ -86,7 +93,7 @@ static func count(events: Array, type: String) -> int:
 static func bench(n: int, steps: int) -> Dictionary:
 	var got := StageStore.from_dict({"version": 1, "id": "bench", "kind": "normal", "width": 1280,
 		"solids": [{"x": 0, "y": 640, "w": 1280, "h": 80}], "player_start": [640, 640],
-		"sections": [{"x0": 0, "x1": 1280, "tutorial": true, "enemies": []}]})
+		"sections": [{"x0": 0, "x1": 1280, "tutorial": true, "enemies": []}], "grade": {"par_seconds": 60, "s_multi": 0}})
 	var w := World.new(got["stage"], 1, 0)
 	var rng := Rng.new(7)
 	var times: Array = []

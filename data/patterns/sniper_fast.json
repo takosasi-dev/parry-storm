@@ -1,0 +1,1 @@
+{ "version": 1, "name": "sniper_fast", "bullet": "white", "speed": 720, "count": 1, "spread_deg": 0, "interval_ticks": 220, "aim": "player" }

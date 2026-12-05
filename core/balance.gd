@@ -8,7 +8,7 @@ const MAX_STEPS_PER_FRAME := 8
 const SMOKE_SECONDS := 1.0  # --smoke で面の画面を出してから、自動で遊ぶ試験へ移るまで(§9.11)
 const SMOKE_LATENCY_SECONDS := 0.6  # --smoke で遅れを測る画面に押しを流す長さ
 const SMOKE_PRESS_EVERY := 4  # --smoke で何フレームごとに押すか
-const SMOKE_MAX_TICKS := 120 * 120  # 自動で遊ぶ試験の打ち切り(2 分)
+const SMOKE_MAX_TICKS := 120 * 600  # 自動で遊ぶ試験の打ち切り(10 分)
 const BENCH_BULLETS := 300  # §8.2: 弾 300 発の時の step の時間
 const BENCH_STEPS := 600
 
@@ -50,14 +50,32 @@ const ROLL_TICKS := 24  # §9.10
 const ROLL_COOLDOWN := 36  # §9.10。転がり終わってから次に転がれるまで
 const ROLL_SPEED := 480.0
 const HURT_INVULN_TICKS := 60  # 被弾の後の短い無敵(FR-14)
+const HURT_FREEZE_TICKS := 60  # §9.10。被弾の止め(D-8)。この間 core の tick は進まない
+const HEAVY_PUSH_SPEED := 420.0  # 重い弾を普通で捕まえた時に押し返される速さ(D-7。仕様書に値は無い)
+const CHECKPOINT_DX := 80.0  # やり直す位置: 区画の左端からこれだけ右(D-11。仕様書に値は無い)
 
 # 弾(D-6 の形の大きさ)
-const BULLET_RADIUS := {"white": 8.0, "red": 10.0}
+const BULLET_RADIUS := {"white": 8.0, "red": 10.0, "heavy": 11.0, "split": 10.0, "orb": 22.0}
+# 打ち合い(D-9・FR-10)。段 L の弾の大きさ・速さは 元の値 ×(1 + STEP ×(L − 1))、止めは + RALLY_HITSTOP_STEP ×(L − 1)、敵への傷は L
+const RALLY_MAX_LEVEL := 4  # §9.10
+const RALLY_RADIUS_STEP := 0.3
+const RALLY_SPEED_STEP := 0.2
+const RALLY_HITSTOP_STEP := 2
+const SPLIT_SPREAD_DEG := 20.0  # 分かれる弾を返した時、3 つの弾の間の角度
+const ORB_GROW := 1.5  # 返した大玉が弾を 1 つ巻き込むごとに大きくなる px
+const ORB_MAX_RADIUS := 44.0
 const BULLET_MARGIN := 64.0  # 画面の外へこれだけ出たら消す
 
-# 敵(§9.6)
-const ENEMY_HP := {"turret": 1}
-const ENEMY_RADIUS := {"turret": 26.0}
+# 敵(§9.6)。体力は §9.6 の値。shielder の体力は仕様書に無い(2 にした)
+const ENEMY_HP := {"turret": 1, "walker": 1, "heavy_gun": 2, "splitter": 1, "orb_mage": 2, "shielder": 2, "sniper": 1}
+const ENEMY_RADIUS := {"turret": 26.0, "walker": 24.0, "heavy_gun": 30.0, "splitter": 22.0, "orb_mage": 26.0, "shielder": 26.0, "sniper": 22.0}
+# 動き(仕様書に値は無い): 歩く敵は家の位置から左右 range px の間を speed px/秒で往復する(区画の中に収める)
+const PATROL := {"walker": {"speed": 60.0, "range": 160.0}, "shielder": {"speed": 50.0, "range": 140.0}, "orb_mage": {"speed": 20.0, "range": 60.0}}
+const BOB_PX := 14.0  # splitter が上下に浮く幅(片側)
+const BOB_TICKS := 360  # その周期
+# 予兆(§9.10 の TELEGRAPH_MIN_TICKS = 48)。全部の敵が、撃つ前の TELEGRAPH_TICKS の間 telegraph を出す。sniper は照準の線
+const TELEGRAPH_MIN_TICKS := 48
+const TELEGRAPH_TICKS := {"sniper": 72}  # 書いていない敵は TELEGRAPH_MIN_TICKS
 
 const SCREEN_W := 1280.0
 const SCREEN_H := 720.0
@@ -73,6 +91,8 @@ const POPUP_MS := 900  # まとめの数の表示
 const SPARK_MS := 220  # 弾いた所の輪
 const BLINK_MS := 80  # 無敵の間の点滅の周期
 const GATE_W := 12.0  # 先へ進む壁の帯の幅(px)
+const HURT_DIM := 0.45  # 被弾の止めの間、画面を暗くする濃さ(INV-6: 揺れ・光の設定に関わらず出す)
+const HURT_MARK_PAD := 14.0  # 当たった弾を囲む輪の、弾の縁からの隙間
 
 # タイミング合わせ(FR-18)。弾を CALIB_INTERVAL ごとに CALIB_COUNT 発、右から体へ飛ばす
 const CALIB_COUNT := 8

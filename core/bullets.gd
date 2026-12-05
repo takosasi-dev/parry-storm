@@ -8,6 +8,8 @@ const B := preload("res://core/balance.gd")
 ## 弾 1 つ: {id, kind, pos, vel, owner, level, radius, shooter, touch, perfect, pierce, kills, hit}
 ## touch: 体に重なってからの tick 数(重なっていなければ -1。parry.gd が数える)。hit: 返した弾が当てた敵の id。
 ## section: 撃った敵の区画。返した弾はこの区画より先の区画の敵に当たらない(world.gd)
+## speed0・radius0: 撃った時の速さと大きさ(返す・打ち合いの速さと大きさは、ここから段で計算し直す。積み上がらないように)
+## rallied: 盾で返されて来た弾(もう一度弾くと段が上がる、D-9)
 var list: Array = []
 var _next_id := 1
 
@@ -20,8 +22,20 @@ func spawn(kind: String, pos: Vector2, vel: Vector2, shooter: int, section: int 
 	_next_id += 1
 	list.append({"id": id, "kind": kind, "pos": pos, "vel": vel, "owner": "enemy", "level": 1,
 		"radius": float(B.BULLET_RADIUS[kind]), "shooter": shooter, "touch": -1, "perfect": false,
-		"pierce": 0, "kills": 0, "hit": [], "section": section})
+		"pierce": 0, "kills": 0, "hit": [], "section": section, "speed0": vel.length(),
+		"radius0": float(B.BULLET_RADIUS[kind]), "rallied": false})
 	return id
+
+
+## b の写しを新しい id で足す(分かれる弾、FR-9)。上限なら足さずに {}。
+func clone(b: Dictionary) -> Dictionary:
+	if list.size() >= B.MAX_BULLETS:
+		return {}
+	var c := b.duplicate(true)
+	c["id"] = _next_id
+	_next_id += 1
+	list.append(c)
+	return c
 
 
 ## 1 tick 進める。view は消す範囲(画面)、rects は床と壁(Rect2 の配列)。

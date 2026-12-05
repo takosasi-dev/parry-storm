@@ -1,0 +1,1 @@
+{ "version": 1, "name": "walker_white_red", "bullet": ["white", "red"], "speed": 260, "count": 1, "spread_deg": 0, "interval_ticks": 150, "aim": "player" }

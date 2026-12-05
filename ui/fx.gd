@@ -1,4 +1,4 @@
-# 手応えの演出(仮、共通 §4): world の events を受けて、画面の揺れ・倒した敵を白く塗る光・弾いた所の輪・まとめの数を持つ。
+# 手応えの演出(仮、共通 §4): world の events を受けて、画面の揺れ・倒した敵を白く塗る光・弾いた所の輪・まとめの数・打ち合いの段・やり直しの表示を持つ。
 # 時間は画面の時計(ms)。ヒットストップ(止め)は core が持つ。揺れは shake_scale(0・0.5・1)、光は flash_on で切れる。
 # 判定はしない(INV-2)。描くのは stage_view。
 extends RefCounted
@@ -29,6 +29,13 @@ func on_event(e: Dictionary, now: int) -> void:
 			popups.append({"pos": e["pos"], "text": S.multi(e["count"]), "at": now, "bullet": e["bullet"]})
 		"hurt":
 			_shake(B.SHAKE_HURT, now)
+		"shield":  # 盾で返された所に小さな輪
+			sparks.append({"pos": e["pos"], "at": now, "perfect": false})
+		"rally":  # 打ち合いの段(同じ弾の表示は新しい段で置き換える)
+			popups = popups.filter(func(p: Dictionary) -> bool: return p["bullet"] != e["bullet"])
+			popups.append({"pos": e["pos"], "text": S.rally(e["level"]), "at": now, "bullet": e["bullet"]})
+		"respawn":  # どこからやり直すか(pos は stage_view が自分の位置を入れる)
+			popups.append({"pos": e["pos"], "text": S.respawn(e["index"]), "at": now, "bullet": -1})
 
 
 func _shake(amp: float, now: int) -> void:

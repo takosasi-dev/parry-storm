@@ -14,11 +14,13 @@ const CX := 400.0  # 自分の足元の x。体の中心は (400, 586)
 const CY := 586.0
 
 
-## 敵のいない広い面。自分は (400, 640) に立つ。区画は 1 つで、最初の step で済む(壁は消える)。
+## 広い面。自分は (400, 640) に立つ。区画は 1 つ。画面の外(x 2500)に撃たない砲台を 1 つ置き、面が済まないようにする
+## (面が済むと残った弾が消えるため)。
 func _world(offset: int = 0) -> World:
 	var got := StageStore.from_dict({"version": 1, "id": "t", "kind": "normal", "width": 2560,
 		"solids": [{"x": 0, "y": 640, "w": 2560, "h": 80}], "player_start": [CX, 640],
-		"sections": [{"x0": 0, "x1": 2560, "tutorial": false, "enemies": []}]})
+		"sections": [{"x0": 0, "x1": 2560, "tutorial": false, "enemies": [{"kind": "turret", "pos": [2500, 586], "pattern": "white_single_slow"}]}],
+		"grade": {"par_seconds": 60, "s_multi": 0}})
 	ok(got["ok"], "試験の面: %s" % [got["errors"]])
 	return World.new(got["stage"], 1, offset)
 
