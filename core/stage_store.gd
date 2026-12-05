@@ -9,6 +9,7 @@ const Patterns := preload("res://core/pattern_store.gd")
 const Kinds := preload("res://core/enemy_kinds.gd")
 
 const DIR := "res://data/stages"
+const KINDS := ["normal", "boss"]
 
 
 ## {ok: bool, stage: Dictionary, errors: Array}
@@ -33,6 +34,8 @@ static func from_dict(doc: Dictionary) -> Dictionary:
 		e.append("version が 1 でない")
 	if not (s.get("id", "") is String) or s.get("id", "") == "":
 		e.append("id が無い")
+	if not s.get("kind", "") in KINDS:
+		e.append("kind が normal か boss でない")
 	var width := float(s.get("width", 0))
 	if width < B.SCREEN_W:
 		e.append("width が画面より狭い")
@@ -63,19 +66,37 @@ static func from_dict(doc: Dictionary) -> Dictionary:
 		prev_x1 = x1
 		var count := 0
 		for en: Dictionary in sec.get("enemies", []):
-			if not en.get("kind", "") in Kinds.KINDS:
-				e.append("区画 %d: 知らない敵 %s" % [i + 1, en.get("kind", "")])
+			var kind: String = str(en.get("kind", ""))
+			var boss := Kinds.is_boss(kind)
+			if not (kind in Kinds.KINDS or boss):
+				e.append("区画 %d: 知らない敵 %s" % [i + 1, kind])
 			var pos: Variant = en.get("pos", null)
 			if not (pos is Array and pos.size() == 2) or float(pos[0]) < x0 or float(pos[0]) > x1:
 				e.append("区画 %d: 敵の pos が区画の外" % (i + 1))
-			var got := Patterns.load_pattern(str(en.get("pattern", "")))
-			if not got["ok"]:
-				e.append_array(got["errors"])
+			# ボスは段ごとの撃ち方(balance の BOSS)を全部読む。見積は全部の撃ち方を足す(どれを撃っていても上限を超えない側に)
+			var names: Array = []
+			if boss:
+				for ph: Dictionary in B.BOSS[kind]["phases"]:
+					for n: String in ph["patterns"]:
+						if not n in names:
+							names.append(n)
+			else:
+				names = [str(en.get("pattern", ""))]
+			var loaded := {}
+			for n: String in names:
+				var got := Patterns.load_pattern(n)
+				if not got["ok"]:
+					e.append_array(got["errors"])
+					continue
+				loaded[n] = got["pattern"]
+				if (kind in Kinds.KINDS or boss) and too_fast(kind, got["pattern"]):
+					e.append("区画 %d: %s の撃つ間隔が予兆の長さより短い(%s)" % [i + 1, kind, n])
+				count += Patterns.estimate(got["pattern"])
+			if loaded.size() != names.size():
 				continue
-			en["pattern_data"] = got["pattern"]
-			if en.get("kind", "") in Kinds.KINDS and too_fast(en["kind"], got["pattern"]):
-				e.append("区画 %d: %s の撃つ間隔が予兆の長さより短い" % [i + 1, en["kind"]])
-			count += Patterns.estimate(got["pattern"])
+			en["pattern_data"] = loaded[names[0]]
+			if boss:
+				en["patterns_data"] = loaded
 		if count > B.MAX_BULLETS:
 			e.append("区画 %d: 弾の見積 %d が上限 %d を超える" % [i + 1, count, B.MAX_BULLETS])
 	return {"ok": e.is_empty(), "stage": s if e.is_empty() else {}, "errors": e}

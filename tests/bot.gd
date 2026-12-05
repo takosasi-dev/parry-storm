@@ -13,7 +13,7 @@ const Rng := preload("res://core/rng.gd")
 const STAND := 660.0  # 区画の左端からここまで歩いて立つ(画面がちょうど区画を映す所)
 const ROLL_AT := 10
 
-var perfect_sections: Array = [1]  # 見切りを狙う区画(0 始まり)。1-1 の区画 2
+var perfect_sections := {"1-1": [1]}  # 面の id → 見切りを狙う区画(0 始まり)。1-1 の区画 2
 var passive := false  # true の間は、体力の減る区画で何もしない(play が respawn を見たら false に戻す)
 var record: Array = []
 var kinds := {}  # 見た弾の id → 種類
@@ -30,7 +30,7 @@ func decide(w: World) -> Dictionary:
 	if p.pos.x < float(w.sections[w.cleared]["x0"]) + STAND:
 		inp["move_x"] = 1
 	# 見切りを狙うのは、その区画に入ってから(前の区画の残りの弾は普通で返す)
-	var perfect: bool = w.cleared in perfect_sections and p.pos.x >= float(w.sections[w.cleared]["x0"])
+	var perfect: bool = w.cleared in perfect_sections.get(w.stage["id"], []) and p.pos.x >= float(w.sections[w.cleared]["x0"])
 	var free := p.stance_left == 0 and p.whiff_left == 0 and p.roll_left == 0
 	if passive and not w.in_tutorial():
 		return inp

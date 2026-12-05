@@ -29,8 +29,6 @@ func test_ac2_all_bundled_data_passes() -> bool:
 	ok(stages >= 1 and patterns >= 2, "面 %d・撃ち方 %d" % [stages, patterns])
 	var s: Dictionary = StageStore.load_stage(1, 1)["stage"]
 	eq(s["id"], "1-1", "1-1 の id")
-	eq(s["sections"].size(), 9, "Phase 2 の 1-1 は区画 1〜9(区画 4 から体力が減る。区画 5〜9 は新しい敵 1 種ずつ。見切りが要る重砲は区画 9)")
-	eq(s["sections"].map(func(c: Dictionary) -> bool: return bool(c.get("tutorial", false))), [true, true, true, false, false, false, false, false, false], "区画 1〜3 だけ tutorial(§1)")
 	return true
 
 

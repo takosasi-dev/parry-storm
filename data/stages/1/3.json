@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "1-3",
+  "kind": "normal",
+  "width": 5120,
+  "solids": [
+    { "x": 0, "y": 640, "w": 5120, "h": 80 },
+    { "x": 3640, "y": 420, "w": 120, "h": 20 }
+  ],
+  "player_start": [160, 640],
+  "sections": [
+    { "x0": 0, "x1": 1280, "enemies": [
+      { "kind": "shielder", "pos": [1000, 586], "pattern": "shielder_white" }
+    ] },
+    { "x0": 1280, "x1": 2560, "enemies": [
+      { "kind": "sniper", "pos": [2460, 586], "pattern": "sniper_fast" }
+    ] },
+    { "x0": 2560, "x1": 3840, "enemies": [
+      { "kind": "shielder", "pos": [3300, 586], "pattern": "shielder_white" },
+      { "kind": "sniper", "pos": [3700, 366], "pattern": "sniper_fast" }
+    ] },
+    { "x0": 3840, "x1": 5120, "enemies": [
+      { "kind": "walker", "pos": [4500, 586], "pattern": "walker_white_red" },
+      { "kind": "shielder", "pos": [4800, 586], "pattern": "shielder_white" },
+      { "kind": "sniper", "pos": [5060, 586], "pattern": "sniper_fast" }
+    ] }
+  ],
+  "grade": { "par_seconds": 120, "s_multi": 1 }
+}

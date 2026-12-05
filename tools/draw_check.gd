@@ -1,7 +1,8 @@
 # 面の画面の描く関数(_draw・_draw_top)を、中身のある状態で窓なしのまま実際に回す確かめ。
 # 構え・弾 5 種と見切りで返した弾と段 3 の弾・敵 7 種の形と予兆・倒した敵の白い光・まとめの数・打ち合いの段・弾いた輪・
 # 被弾の止めの囲みを置いて数フレーム回し、描いた回数を印字する。
-# 実行: python tools/gd.py run res://tools/draw_check.gd   描く関数が呼ばれ、スクリプトの誤りが無ければ DRAW_OK。
+# 実行: python tools/gd.py run res://tools/draw_check.gd [面の番号]   描く関数が呼ばれ、スクリプトの誤りが無ければ DRAW_OK。
+# 面の番号の既定は 5(1-5 に敵 7 種がいる)。6 でボス面(ボスの形・盾の輪・体力の帯)。
 extends SceneTree
 
 const StageView := preload("res://ui/stage_view.gd")
@@ -14,7 +15,8 @@ var _frames := 0
 
 func _initialize() -> void:
 	_v = StageView.new()
-	_v.stage = StageStore.load_stage(1, 1)["stage"]
+	var args := OS.get_cmdline_user_args()
+	_v.stage = StageStore.load_stage(1, int(args[0]) if args.size() > 0 else 5)["stage"]
 	_v.sheet = Sprites.load_sheet("player")
 	_v.offset = 10
 	root.add_child(_v)
@@ -39,8 +41,11 @@ func _process(_delta: float) -> bool:
 			x += Vector2(60, 0)
 		var lv: Dictionary = w.bullets.get_by_id(w.bullets.spawn("white", x, Vector2(-240, 0), 1, 0))
 		lv["level"] = 3
-		for e: Dictionary in w.enemies:  # 敵 7 種の形と予兆(画面の外の敵も描く関数は通る)
+		for e: Dictionary in w.enemies:  # 敵の形と予兆(画面の外の敵も描く関数は通る)
 			e["telegraph"] = 10
+			if e.has("phase"):  # ボスは盾の輪が出る段
+				e["hp"] = 6
+				preload("res://core/enemy_kinds.gd").update_phase(e)
 		w.freeze_left = 30  # 被弾の止め(体の右の白に当たった)
 		w.hurt_mark = {"pos": c + Vector2(30, 0), "radius": 8.0, "kind": "white", "vel": Vector2(-240, 0)}
 		var now := Time.get_ticks_msec()
@@ -56,7 +61,10 @@ func _process(_delta: float) -> bool:
 		print("DRAW enemy_kinds=%d mark_drawn=%d" % [kinds.size(), _v.mark_drawn])
 		print("DRAW draw=%d draw_top=%d bullets=%d sparks=%d flashes=%d popups=%d" % [_v.draw_count, _v.draw_top_count,
 			_v.world.bullets.list.size(), _v.fx.sparks.size(), _v.fx.flashes.size(), _v.fx.popups.size()])
-		if _v.draw_count > 0 and _v.draw_top_count > 0 and _v.mark_drawn > 0 and kinds.size() == 7:
+		if _v.draw_count > 0 and _v.draw_top_count > 0 and _v.mark_drawn > 0 and kinds.size() == _v.stage["sections"].reduce(func(acc: Dictionary, sec: Dictionary) -> Dictionary:
+				for en: Dictionary in sec["enemies"]:
+					acc[en["kind"]] = true
+				return acc, {}).size():
 			print("DRAW_OK")
 		else:
 			print("DRAW_NOT_CALLED(窓なしでは描く関数が呼ばれない)")

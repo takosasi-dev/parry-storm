@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "1-4",
+  "kind": "normal",
+  "width": 5120,
+  "solids": [
+    { "x": 0, "y": 640, "w": 5120, "h": 80 },
+    { "x": 4840, "y": 420, "w": 120, "h": 20 }
+  ],
+  "player_start": [160, 640],
+  "sections": [
+    { "x0": 0, "x1": 1280, "enemies": [
+      { "kind": "heavy_gun", "pos": [1100, 580], "pattern": "heavy_single" }
+    ] },
+    { "x0": 1280, "x1": 2560, "enemies": [
+      { "kind": "turret", "pos": [2200, 586], "pattern": "white_single_slow" },
+      { "kind": "turret", "pos": [2320, 586], "pattern": "white_single_slow" },
+      { "kind": "heavy_gun", "pos": [2460, 580], "pattern": "heavy_single" }
+    ] },
+    { "x0": 2560, "x1": 3840, "enemies": [
+      { "kind": "walker", "pos": [3200, 586], "pattern": "walker_white_red" },
+      { "kind": "splitter", "pos": [3400, 430], "pattern": "split_single" },
+      { "kind": "heavy_gun", "pos": [3720, 580], "pattern": "heavy_single" }
+    ] },
+    { "x0": 3840, "x1": 5120, "enemies": [
+      { "kind": "orb_mage", "pos": [4700, 580], "pattern": "orb_single" },
+      { "kind": "sniper", "pos": [4900, 366], "pattern": "sniper_fast" },
+      { "kind": "heavy_gun", "pos": [5040, 580], "pattern": "heavy_single" }
+    ] }
+  ],
+  "grade": { "par_seconds": 120, "s_multi": 1 }
+}

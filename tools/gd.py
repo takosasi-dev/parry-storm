@@ -5,7 +5,7 @@ Godot の場所は環境変数 GODOT、Blender は BLENDER(無ければ PATH の
     python tools/gd.py import
     python tools/gd.py test [test_core ...]
     python tools/gd.py export          build/ParryStorm.exe を作る
-    python tools/gd.py smoke [--offset=N ...]  書き出した exe を --headless --smoke で起動し、終了コード 0 と SMOKE_OK を見る(残りの引数は exe へ渡す)
+    python tools/gd.py smoke           書き出した exe を --headless --smoke で起動し、終了コード 0 と SMOKE_OK を見る(残りの引数は exe へ渡す)
     python tools/gd.py art [<物> ...]  Blender で描き出し(art_out/)、シートにまとめる(assets/sprites/)
     python tools/gd.py run res://tools/<スクリプト>.gd [引数 ...]
 """

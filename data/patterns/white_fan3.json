@@ -1,0 +1,1 @@
+{ "version": 1, "name": "white_fan3", "bullet": "white", "speed": 380, "count": 3, "spread_deg": 30, "interval_ticks": 90, "aim": "player" }

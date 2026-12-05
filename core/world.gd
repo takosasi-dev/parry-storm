@@ -63,7 +63,7 @@ func _init(stage_data: Dictionary, seed_value: int, offset_ticks: int) -> void:
 func _make_enemy(id: int, en: Dictionary, section: int) -> Dictionary:
 	var sec: Dictionary = sections[section]
 	return Kinds.make(id, en["kind"], Vector2(float(en["pos"][0]), float(en["pos"][1])), en["pattern_data"], section,
-		float(sec["x0"]), float(sec["x1"]))
+		float(sec["x0"]), float(sec["x1"]), en.get("patterns_data", {}))
 
 
 func all_cleared() -> bool:
@@ -218,6 +218,8 @@ func _hit_enemies() -> void:
 			e["hp"] -= int(b["level"])
 			var killed: bool = e["hp"] <= 0
 			_events.append({"type": "return_hit", "bullet": b["id"], "enemy": e["id"], "killed": killed, "pos": e["pos"], "kind": e["kind"]})
+			if e.has("phase") and Kinds.update_phase(e):  # ボスが次の段へ
+				_events.append({"type": "boss_phase", "phase": e["phase"], "enemy": e["id"], "pos": e["pos"]})
 			if killed:
 				b["kills"] += 1
 				var base := B.HITSTOP_PERFECT if b["perfect"] else B.HITSTOP_PARRY
@@ -246,4 +248,13 @@ func snapshot() -> Dictionary:
 	return {"tick": tick, "hitstop_left": hitstop_left, "freeze_left": freeze_left, "hurt_mark": hurt_mark,
 		"player": player.snapshot(), "bullets": bullets.snapshot(), "enemies": es, "camera_x": camera_x, "gate_x": gate_x(),
 		"section": {"index": mini(cleared, sections.size() - 1), "cleared": all_cleared()}, "checkpoint": checkpoint,
-		"hurts": hurts, "multis": multis, "grade": grade, "boss": null, "offset": offset}
+		"hurts": hurts, "multis": multis, "grade": grade, "boss": boss_state(), "offset": offset}
+
+
+## ボス面のボスの状態 {kind, hp, hp_max, phase, rally_below, pos}。ボスがいなければ null(倒した後も体力 0 で返す)。
+func boss_state() -> Variant:
+	for e: Dictionary in enemies:
+		if e.has("phase"):
+			return {"kind": e["kind"], "hp": maxi(int(e["hp"]), 0), "hp_max": int(B.ENEMY_HP[e["kind"]]), "phase": e["phase"],
+				"rally_below": int(Kinds.phase_of(e)["rally_below"]), "pos": e["pos"]}
+	return null

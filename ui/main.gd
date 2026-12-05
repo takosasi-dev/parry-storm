@@ -1,206 +1,262 @@
-# Phase 2 の画面: 起動すると 1-1(区画 1〜9)を遊ぶ。L で遅れを測る画面、C でタイミング合わせ(Phase 0 のまま)、Esc で面へもどる。
-# 起動引数: --offset=N(判定のずれ、-10〜10 tick)・--shake=0|0.5|1(揺れ)・--flash=0|1(白い光)。設定の画面は Phase 3。
-# --smoke: 面の画面が進む → 1-1 を bot で通して events を数える → わざと倒れて戻る走り → 弾 300 発の step の時間 → タイミング合わせ
-#   → 遅れを測る画面。全部通れば SMOKE_OK。
+# 画面の切り替え(§2): タイトル → 区域選択 → 面 → 結果、面の上の一時停止、設定(タイミング合わせ・キーの割り当て)。
+# 土台の画面(screen)の上に、重ねる画面(stack: 一時停止・設定・タイミング合わせ・キー)を積む。積むと下の画面は止めて隠す(一時停止の下の面は見せる)。
+# 保存(save_store)を持ち、設定をすぐ効かせる(音量・揺れ・白い光・判定のずれ・キー)。窓から離れた・パッドが抜けた時は面を自動で止める(FR-20)。--smoke は ui/smoke.gd。
 extends Node2D
 
 const B := preload("res://core/balance.gd")
 const S := preload("res://core/strings.gd")
-const Calib := preload("res://core/calib.gd")
-const World := preload("res://core/world.gd")
 const StageStore := preload("res://core/stage_store.gd")
+const Save := preload("res://save/save_store.gd")
 const Sprites := preload("res://ui/sprites.gd")
 const Kit := preload("res://ui/kit.gd")
 const StageView := preload("res://ui/stage_view.gd")
-const LatencyView := preload("res://ui/latency_view.gd")
+const Title := preload("res://ui/title.gd")
+const AreaSelect := preload("res://ui/area_select.gd")
+const Result := preload("res://ui/result.gd")
+const Pause := preload("res://ui/pause.gd")
+const Settings := preload("res://ui/settings.gd")
 const CalibView := preload("res://ui/calib_view.gd")
+const KeysView := preload("res://ui/keys_view.gd")
 const Bot := preload("res://tests/bot.gd")
-const Kinds := preload("res://core/enemy_kinds.gd")
+const Smoke := preload("res://ui/smoke.gd")
 
+const SMOKE_SAVE := "user://smoke_save.json"  # --smoke は手元の保存に触らない(毎回消して決まった状態から)
+
+var save_path := Save.PATH  # テストは別の置き場を入れてから足す
+var save: Save
 var sheet: Dictionary = {}
-var stage_view: Node2D = null
-var page: Node = null  # 開いている画面(遅れ・タイミング合わせ)。null なら面
+var screen: Node = null  # 土台の画面
+var stack: Array = []  # 重ねた画面(上が後ろ)
+var stage_view: Node2D = null  # 今の面(土台が面の時だけ)
+var stage_at := {}  # 今の面の {area, number}
+var bot_play := false  # 真なら、次に始める面は bot が遊ぶ(--smoke)
 
 
 func _ready() -> void:
+	Kit.add_pad_menu_keys()
 	sheet = Sprites.load_sheet("player")
-	var got := StageStore.load_stage(1, 1)
+	var smoke := "--smoke" in Array(OS.get_cmdline_user_args()) + Array(OS.get_cmdline_args())
+	if smoke and FileAccess.file_exists(SMOKE_SAVE):
+		DirAccess.remove_absolute(SMOKE_SAVE)
+	save = Save.new(SMOKE_SAVE if smoke else save_path)
+	apply_keys()
+	apply_settings()
+	Input.joy_connection_changed.connect(_on_joy)
+	show_title()
+	if smoke:
+		var s := Smoke.new()
+		s.main = self
+		add_child(s)
+
+
+# ---------- 土台の画面 ----------
+
+func _set_screen(n: Node) -> Node:
+	while not stack.is_empty():
+		stack.pop_back().queue_free()
+	if screen != null:
+		screen.queue_free()
+	screen = n
+	stage_view = n if n is StageView else null
+	add_child(n)
+	return n
+
+
+func show_title() -> void:
+	var t := Title.new()
+	t.note = S.SAVE_BROKEN if save.broken else ""
+	t.chose.connect(_on_title)
+	_set_screen(t)
+
+
+func _on_title(what: String, _arg: Variant) -> void:
+	match what:
+		"area":
+			show_area(1)
+		"settings":
+			open_settings()
+		"quit":
+			get_tree().quit()
+
+
+func show_area(area: int, error: String = "") -> void:
+	var a := AreaSelect.new()
+	a.save = save
+	a.area = area
+	a.error = error
+	a.chose.connect(func(what: String, arg: Variant) -> void:
+		if what == "play":
+			start_stage(arg[0], arg[1])
+		else:
+			show_title())
+	_set_screen(a)
+
+
+## 面を始める。読めない面(§10・INV-5)は始めず、区域選択へ戻して理由を出す。
+func start_stage(area: int, number: int) -> void:
+	var got := StageStore.load_stage(area, number)
 	if not got["ok"]:
-		Kit.label(self, S.STAGE_ERROR + ", ".join(got["errors"]), Vector2(0, 340), 22)
-	else:
-		stage_view = StageView.new()
-		stage_view.stage = got["stage"]
-		stage_view.sheet = sheet
-		stage_view.offset = clampi(int(arg("offset", str(B.OFFSET_DEFAULT))), B.OFFSET_MIN, B.OFFSET_MAX)
-		stage_view.fx.shake_scale = clampf(float(arg("shake", "1")), 0.0, 1.0)
-		stage_view.fx.flash_on = arg("flash", "1") != "0"
-		add_child(stage_view)
-	if has_arg("--smoke"):
-		get_tree().create_timer(B.SMOKE_SECONDS).timeout.connect(_smoke)
-
-
-static func _args() -> Array:
-	return Array(OS.get_cmdline_user_args()) + Array(OS.get_cmdline_args())
-
-
-static func has_arg(a: String) -> bool:
-	return a in _args()
-
-
-## --name=値 の値。無ければ fallback。
-static func arg(arg_name: String, fallback: String) -> String:
-	for a: String in _args():
-		if a.begins_with("--%s=" % arg_name):
-			return a.split("=", true, 1)[1]
-	return fallback
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if page != null:
-		if event.is_action_pressed("pause"):
-			close_page()
+		show_area(area, S.STAGE_ERROR + ", ".join(got["errors"]))
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_L:
-			open_page(LatencyView)
-		elif event.physical_keycode == KEY_C:
-			open_page(CalibView)
+	var v: Node2D = StageView.new()
+	v.stage = got["stage"]
+	v.sheet = sheet
+	v.offset = save.offset()
+	if bot_play:
+		v.bot = Bot.new()
+	v.finished.connect(_on_stage_finished)
+	v.pause_requested.connect(open_pause.bind(""))
+	stage_at = {"area": area, "number": number}
+	_set_screen(v)
+	_apply_to_stage()
 
 
-func open_page(script: GDScript) -> Node:
-	page = script.new()
-	page.sheet = sheet
-	if stage_view != null:  # 面は止めて隠す
-		stage_view.process_mode = Node.PROCESS_MODE_DISABLED
-		stage_view.visible = false
-	add_child(page)
-	return page
+func _on_stage_finished(info: Dictionary) -> void:
+	var st: Dictionary = stage_view.stage
+	var rec: Dictionary = save.record_stage(st["id"], info["grade"], int(info["ticks"]), st["kind"] == "boss", stage_at["area"])
+	var r := Result.new()
+	r.info = info.duplicate()
+	r.info.merge({"id": st["id"], "area": stage_at["area"], "number": stage_at["number"], "rec": rec})
+	r.chose.connect(func(what: String, arg: Variant) -> void:
+		if what == "play":
+			start_stage(arg[0], arg[1])
+		else:
+			show_area(int(arg)))
+	_set_screen(r)
 
 
-func close_page() -> void:
-	page.queue_free()
-	page = null
-	if stage_view != null:
-		stage_view.process_mode = Node.PROCESS_MODE_INHERIT
-		stage_view.visible = true
+# ---------- 重ねる画面 ----------
+
+func top() -> Node:
+	return screen if stack.is_empty() else stack.back()
 
 
-# ---------- --smoke ----------
-
-func _smoke() -> void:
-	var view_ok: bool = stage_view != null and stage_view.steps_done > 0
-	var actor_frames: int = stage_view._actor.frames_seen if view_ok and stage_view._actor != null else 0
-	if stage_view != null:  # 起動引数を読めたか(--offset・--shake・--flash)
-		print("SMOKE args offset=%d shake=%.1f flash=%s" % [stage_view.offset, stage_view.fx.shake_scale, stage_view.fx.flash_on])
-	print("SMOKE stage_view steps=%d actor_frames=%d" % [stage_view.steps_done if view_ok else 0, actor_frames])
-	var play_ok := _smoke_play()
-	var fail_ok := _smoke_fail()
-	var b := Bot.bench(B.BENCH_BULLETS, B.BENCH_STEPS)
-	print("SMOKE bench bullets=%d steps=%d median_us=%d max_us=%d(書き出した exe で測った値)" % [b["bullets"], b["steps"], b["median_us"], b["max_us"]])
-	var calib_ok := _smoke_calib()
-	var view: Node = open_page(LatencyView)
-	var start := Time.get_ticks_msec()
-	var frames := 0
-	while Time.get_ticks_msec() - start < B.SMOKE_LATENCY_SECONDS * 1000.0:
-		if frames % B.SMOKE_PRESS_EVERY == 0:
-			_smoke_press(true)
-		elif frames % B.SMOKE_PRESS_EVERY == 1:
-			_smoke_press(false)
-		await get_tree().process_frame
-		frames += 1
-	# 窓なし(headless)では描かないので frame_post_draw が来ず、標本は 0 のまま。その時は押しを数えたことだけを見る
-	var headless := DisplayServer.get_name() == "headless"
-	print("SMOKE latency frames=%d presses=%d samples=%d display=%s" % [frames, view.presses, view.lat.size(), DisplayServer.get_name()])
-	var lat_ok: bool = view.presses > 0 and (headless or view.lat.size() > 0)
-	close_page()
-	view = open_page(CalibView)
-	await get_tree().create_timer(B.SMOKE_LATENCY_SECONDS).timeout
-	print("SMOKE calib_view tick=%d" % view.calib.tick)
-	var calib_view_ok: bool = view.calib.tick > 0
-	close_page()
-	var all_ok: bool = view_ok and actor_frames > 0 and play_ok and fail_ok and calib_ok and lat_ok and calib_view_ok
-	if all_ok:
-		print("SMOKE_OK")
-	get_tree().quit(0 if all_ok else 1)
+## n を上に積む。下の画面は止める。hide_below が偽なら下を見せたまま(一時停止の下の面)。
+func push(n: Node, hide_below: bool = true) -> Node:
+	var below := top()
+	below.process_mode = Node.PROCESS_MODE_DISABLED
+	if hide_below:
+		below.visible = false
+	stack.append(n)
+	add_child(n)
+	return n
 
 
-## 1-1 を bot で通し、出るはずの events を数える(見切り・普通・まとめ 2・区画が全部済む・転がる・赤を弾いていない・
-## 7 種の敵を全部倒す・盾で返されて打ち合い・評価 S)。
-func _smoke_play() -> bool:
-	var got := StageStore.load_stage(1, 1)
-	if not got["ok"]:
-		print("SMOKE play 面を読めない %s" % [got["errors"]])
-		return false
-	var w := World.new(got["stage"], 1, 0)
-	var bot := Bot.new()
-	var r := bot.play(w, B.SMOKE_MAX_TICKS)
-	var ev: Array = r["events"]
-	var perfect := ev.filter(func(e: Dictionary) -> bool: return e["type"] == "parry" and e["perfect"]).size()
-	var normal := ev.filter(func(e: Dictionary) -> bool: return e["type"] == "parry" and not e["perfect"]).size()
-	var multi2 := ev.filter(func(e: Dictionary) -> bool: return e["type"] == "multi_kill" and e["count"] == 2).size()
-	var red := 0
-	for e: Dictionary in ev:
-		if e["type"] == "parry":
-			for id: int in e["bullet_ids"]:
-				if bot.kinds.get(id, "") == "red":
-					red += 1
-	var killed := {}
-	for e: Dictionary in ev:
-		if e["type"] == "return_hit" and e["killed"]:
-			killed[e["kind"]] = true
-	var clear := ev.filter(func(e: Dictionary) -> bool: return e["type"] == "stage_clear")
-	var grade: String = clear[0]["grade"] if clear.size() == 1 else "-"
-	var clears := Bot.count(ev, "section_clear")
-	var rolls := Bot.count(ev, "roll")
-	print("SMOKE play steps=%d state=%s parry=%d perfect=%d multi_kill2=%d section_clear=%d/%d roll=%d hurt=%d whiff=%d red_parried=%d" % [
-		r["steps"], w.state(), normal, perfect, multi2, clears, w.sections.size(), rolls, Bot.count(ev, "hurt"), Bot.count(ev, "whiff"), red])
-	print("SMOKE play killed=%s shield=%d rally=%d checkpoint=%d grade=%s" % [
-		",".join(killed.keys()), Bot.count(ev, "shield"), Bot.count(ev, "rally"), Bot.count(ev, "checkpoint"), grade])
-	return (w.state() == "cleared" and perfect >= 1 and normal >= 1 and multi2 >= 1 and clears == w.sections.size()
-		and rolls >= 1 and red == 0 and Kinds.KINDS.all(func(k: String) -> bool: return killed.has(k))
-		and Bot.count(ev, "shield") >= 1 and Bot.count(ev, "rally") >= 1 and grade == "S")
+## 一番上を外し、下の画面を動かして選ぶ所を戻す。
+func pop() -> void:
+	stack.pop_back().queue_free()
+	var below := top()
+	below.process_mode = Node.PROCESS_MODE_INHERIT
+	below.visible = true
+	if below == stage_view:
+		stage_view.block_held()
+	if below.has_method("focus_first"):
+		below.focus_first()
 
 
-## わざと倒れて戻る走り: 区画 4(体力が減る)で何もせず 5 回被弾 → 毎回 HURT_FREEZE_TICKS の間 tick が止まる → 区画 4 の入口からやり直し
-## → 最後まで済んで評価 C。
-func _smoke_fail() -> bool:
-	var w := World.new(StageStore.load_stage(1, 1)["stage"], 1, 0)
-	var bot := Bot.new()
-	bot.passive = true
-	var ev: Array = []
-	var frozen := 0  # 被弾の後、tick が進まなかった step の数
-	for i in B.SMOKE_MAX_TICKS:
-		if w.all_cleared():
-			break
-		var t := w.tick
-		var in_freeze := w.freeze_left > 0
-		w.step(bot.decide(w))
-		if in_freeze and w.tick == t:
-			frozen += 1
-		ev.append_array(w.events())
-		if bot.passive and w.events().any(func(e: Dictionary) -> bool: return e["type"] == "respawn"):
-			bot.passive = false
-	var hurts := Bot.count(ev, "hurt")
-	print("SMOKE fail hurt=%d frozen_steps=%d respawn=%d hp=%d state=%s grade=%s" % [hurts, frozen, Bot.count(ev, "respawn"), w.player.hp, w.state(), w.grade])
-	return hurts >= B.PLAYER_HP and frozen >= hurts * B.HURT_FREEZE_TICKS and Bot.count(ev, "respawn") == 1 and w.state() == "cleared" and w.grade == "C"
+## 面を一時停止する(FR-20)。reason は自動で止めた理由(手で止めた時は空)。面の外・面が済んだ後・もう止まっている時は何もしない。
+func open_pause(reason: String) -> void:
+	if stage_view == null or not stack.is_empty() or not stage_view.clear_info.is_empty():
+		return
+	var p := Pause.new()
+	p.reason = reason
+	p.chose.connect(_on_pause)
+	push(p, false)
 
 
-func _smoke_press(down: bool) -> void:
-	var e := InputEventAction.new()
-	e.action = "parry"
-	e.pressed = down
-	Input.parse_input_event(e)
+func _on_pause(what: String, _arg: Variant) -> void:
+	match what:
+		"resume":
+			pop()
+		"retry":
+			start_stage(stage_at["area"], stage_at["number"])
+		"settings":
+			open_settings()
+		"area":
+			show_area(stage_at["area"])
 
 
-# 弾が届く 2 tick 後に毎回押すと、差は全部 +2、提案も +2 になる。
-func _smoke_calib() -> bool:
-	var c := Calib.new()
-	var contacts: Array = []
-	for k in B.CALIB_COUNT:
-		contacts.append(B.CALIB_LEAD + k * B.CALIB_INTERVAL + B.CALIB_TRAVEL + 2)
-	while not c.done:
-		if c.tick in contacts:
-			c.press()
-		c.step()
-	print("SMOKE calib diffs=%s suggest=%s" % [c.diffs, c.result()])
-	return c.result() == 2 and c.valid_diffs().size() == B.CALIB_COUNT - B.CALIB_SKIP
+func open_settings() -> void:
+	var s := Settings.new()
+	s.save = save
+	s.changed.connect(apply_settings)
+	s.chose.connect(_on_settings)
+	push(s)
+
+
+func _on_settings(what: String, _arg: Variant) -> void:
+	match what:
+		"calib":
+			open_calib()
+		"keys":
+			open_keys()
+		"back":
+			pop()
+
+
+func open_calib() -> void:
+	var c: Node2D = CalibView.new()
+	c.sheet = sheet
+	c.current_offset = save.offset()
+	c.chose.connect(func(what: String, arg: Variant) -> void:
+		if what == "approve" and arg != null:  # 依頼者が承認した時だけ設定に入れる(FR-18)
+			save.set_offset(int(arg))
+			apply_settings()
+		pop()
+		if top().has_method("refresh"):
+			top().refresh())
+	push(c)
+
+
+func open_keys() -> void:
+	var k := KeysView.new()
+	k.save = save
+	k.changed.connect(apply_keys)
+	k.chose.connect(func(_what: String, _arg: Variant) -> void: pop())
+	push(k)
+
+
+# ---------- 設定を効かせる ----------
+
+## 音量(効果音の Master の母線)と、面があれば揺れ・白い光・判定のずれ。設定を変えるたびに呼ぶ。
+func apply_settings() -> void:
+	var v := float(save.settings()["sfx"])
+	AudioServer.set_bus_mute(0, v <= 0.0)
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v, 0.001)))
+	_apply_to_stage()
+
+
+func _apply_to_stage() -> void:
+	if stage_view == null:
+		return
+	var st: Dictionary = save.settings()
+	stage_view.fx.shake_scale = float(B.SHAKE_LEVELS[st["shake"]])
+	stage_view.fx.flash_on = bool(st["flash"])
+	stage_view.offset = save.offset()
+	stage_view.world.offset = save.offset()  # 残り tick の計算にだけ使う(INV-3)
+
+
+## キーボードの割り当てを保存の物にする。project.godot の初期に戻してから、変えた動作のキーだけ差し替える(パッドはそのまま)。
+func apply_keys() -> void:
+	InputMap.load_from_project_settings()
+	Kit.add_pad_menu_keys()
+	var km: Dictionary = save.keymap()
+	for action: String in km:
+		for e: InputEvent in InputMap.action_get_events(action):
+			if e is InputEventKey:
+				InputMap.action_erase_event(action, e)
+		var k := InputEventKey.new()
+		k.physical_keycode = int(km[action])
+		InputMap.action_add_event(action, k)
+
+
+# ---------- 自動で止める(FR-20) ----------
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		open_pause(S.PAUSE_FOCUS)
+
+
+func _on_joy(_device: int, connected: bool) -> void:
+	if not connected:
+		open_pause(S.PAUSE_PAD)

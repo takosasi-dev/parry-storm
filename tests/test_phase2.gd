@@ -270,14 +270,14 @@ func test_checkpoint_and_respawn_restores_section() -> bool:
 
 func test_checkpoint_does_not_heal() -> bool:
 	var w := World.new(_stage_1_1(), 1, 0)
-	w.cleared = 3
+	w.cleared = 2
 	w.player.hp = 2
 	for e: Dictionary in w.enemies:
-		if e["section"] == 3:
+		if e["section"] == 2:
 			e["hp"] = 0
-	w.player.pos = Vector2(4400, 640)
+	w.player.pos = Vector2(3200, 640)
 	w.step(IDLE)
-	eq(_first(w, "checkpoint")["index"], 4, "区画 4 が済むと区画 5 の入口")
+	eq(_first(w, "checkpoint")["index"], 3, "区画 3 が済むと区画 4 の入口")
 	eq(w.checkpoint["hp"], 2, "体力は戻らない")
 	eq(w.player.hp, 2, "今の体力もそのまま")
 	return true

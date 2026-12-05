@@ -1,7 +1,11 @@
 # 面の画面: world を経った時間ぶん step し(1 フレームの上限は MAX_STEPS_PER_FRAME)、snapshot を描くだけ。当たりは決めない(INV-2)。
 # 押した瞬間は _input で掴み、そのフレームの最初の tick に渡す(短い押しを落とさない)。events から演出(fx)と音(sfx)を出す。
 # 弾は自分の絵の上に描く(§10・Q-4)。敵は形だけ(絵は Phase 5)。被弾の止め(D-8)の暗さと囲みは fx の設定に関わらず描く(INV-6)。
+# 一時停止の動作で pause_requested、面が済んで STAGE_END_SECONDS 後に finished を出す(画面の切り替えは main)。bot を差すと bot が遊ぶ(--smoke)。
 extends Node2D
+
+signal finished(info: Dictionary)  # {grade, hurts, multi, ticks}
+signal pause_requested
 
 const B := preload("res://core/balance.gd")
 const S := preload("res://core/strings.gd")
@@ -18,7 +22,11 @@ var offset := 0
 var world: World
 var fx := Fx.new()
 var sfx: Node
+var bot: RefCounted = null  # tests/bot.gd。差すと入力の代わりに bot が決め、1 フレームに SMOKE_STEPS_PER_FRAME 回す
 var steps_done := 0  # 回した step の数(テストと --smoke が読む)
+var clear_info := {}  # 面が済んだ時の {grade, hurts, multi, ticks}
+var _end_left := 0.0
+var _held_block := {}
 var frame_shake := Vector2.ZERO  # このフレームの揺れ(テストが読む)
 var draw_count := 0  # _draw と _draw_top が呼ばれた回数(tools/draw_check.gd が読む)
 var draw_top_count := 0
@@ -41,7 +49,10 @@ func _ready() -> void:
 	_top = Node2D.new()  # 自分の絵の上に描く物(弾・輪・まとめの数・被弾の止め)
 	add_child(_top)
 	_top.draw.connect(_draw_top)
-	Kit.label(self, S.HINT, Vector2(0, 690), 15, Kit.C_DIM)
+	var keys := {}
+	for a: String in S.ACTION_NAMES:
+		keys[a] = Kit.key_name(a)
+	Kit.label(self, S.hint(keys), Vector2(0, 690), 15, Kit.C_DIM)
 	if offset != 0:
 		Kit.label(self, S.offset_note(offset), Vector2(20, 40), 18, Kit.C_TEXT, HORIZONTAL_ALIGNMENT_LEFT, 400.0)
 	_end = Kit.label(self, "", Vector2(0, 300), 30)
@@ -52,14 +63,16 @@ func restart() -> void:
 	world = World.new(stage, 1, offset)
 	_end.visible = false
 	_acc = 0.0
+	clear_info = {}
 
 
 func _input(event: InputEvent) -> void:
 	for k: String in _edge:
 		if event.is_action_pressed(k) and not event.is_echo():
 			_edge[k] = true
-	if world.all_cleared() and event.is_action_pressed("parry") and not event.is_echo():
-		restart()
+	if event.is_action_pressed("pause") and not event.is_echo() and clear_info.is_empty():
+		get_viewport().set_input_as_handled()  # 同じ押しで一時停止の画面が閉じないように
+		pause_requested.emit()
 
 
 ## 今押している状態(§9.1)。first なら、このフレームに押して離した物も押していることにする。
@@ -69,8 +82,24 @@ func held_input(first: bool) -> Dictionary:
 		"move_y": int(Input.is_action_pressed("aim_down")) - int(Input.is_action_pressed("aim_up")),
 	}
 	for k: String in _edge:
-		inp[k] = Input.is_action_pressed(k) or (first and _edge[k])
+		var down := Input.is_action_pressed(k)
+		if _held_block.has(k):  # 一時停止から戻った時に押されたままのボタンは、一度離すまで渡さない
+			if down:
+				down = false
+			else:
+				_held_block.erase(k)
+		inp[k] = down or (first and _edge[k])
 	return inp
+
+
+## 一時停止から戻る時に main が呼ぶ。今押されている跳ぶ・弾く・転がるを、離すまで押していないことにする
+## (パッドの B は「もどる」と「転がる」の両方なので、B で続けると転がってしまうため)。
+func block_held() -> void:
+	_held_block = {}
+	for k: String in _edge:
+		_edge[k] = false
+		if Input.is_action_pressed(k):
+			_held_block[k] = true
 
 
 func _process(delta: float) -> void:
@@ -78,9 +107,13 @@ func _process(delta: float) -> void:
 	var n := int(_acc)
 	_acc -= n
 	n = mini(n, B.MAX_STEPS_PER_FRAME)
+	if bot != null:
+		n = B.SMOKE_STEPS_PER_FRAME
 	var now := Time.get_ticks_msec()
 	for i in n:
-		world.step(held_input(i == 0))
+		if world.all_cleared():
+			break
+		world.step(bot.decide(world) if bot != null else held_input(i == 0))
 		steps_done += 1
 		for e: Dictionary in world.events():
 			if e["type"] == "respawn":
@@ -88,11 +121,16 @@ func _process(delta: float) -> void:
 			fx.on_event(e, now)
 			_sound(e)
 			if e["type"] == "stage_clear":
-				@warning_ignore("integer_division")
-				_end.text = S.stage_clear(e["grade"], e["hurts"], e["multi"], int(e["ticks"]) / B.TICK_HZ)
+				_end.text = S.stage_clear(e["grade"])
+				clear_info = {"grade": e["grade"], "hurts": e["hurts"], "multi": e["multi"], "ticks": e["ticks"]}
+				_end_left = B.STAGE_END_SECONDS
 	if n > 0:
 		for k: String in _edge:
 			_edge[k] = false
+	if not clear_info.is_empty() and _end_left > 0.0:
+		_end_left -= delta
+		if _end_left <= 0.0:
+			finished.emit(clear_info)
 	fx.update(now)
 	frame_shake = fx.shake_offset(now)
 	_end.visible = world.all_cleared()
@@ -203,6 +241,9 @@ func _draw() -> void:
 	for e: Dictionary in world.enemies:
 		if e["hp"] > 0:
 			_draw_telegraph(e, e["pos"] + cam, target)
+			if e.has("phase"):
+				_draw_boss(e, e["pos"] + cam, target)
+				continue
 			_draw_enemy(self, e["kind"], e["pos"] + cam, float(e["radius"]), int(e["facing"]), target, Kit.C_ENEMY)
 			if B.ENEMY_HP[e["kind"]] > 1:  # 体力 2 の敵は残りを点で
 				for i in int(e["hp"]):
@@ -219,7 +260,35 @@ func _draw() -> void:
 			draw_circle(c, 9.0, Kit.C_HP)
 		draw_arc(c, 9.0, 0.0, TAU, 20, Kit.C_TEXT, 2.0)
 	var sec_text := S.section(mini(world.cleared, world.sections.size() - 1), world.sections.size())
-	draw_string(ThemeDB.fallback_font, Vector2(B.SCREEN_W - 220.0, 32.0), sec_text, HORIZONTAL_ALIGNMENT_RIGHT, 200.0, 18, Kit.C_DIM)
+	draw_string(Kit.font(), Vector2(B.SCREEN_W - 220.0, 32.0), sec_text, HORIZONTAL_ALIGNMENT_RIGHT, 200.0, 18, Kit.C_DIM)
+
+
+## ボス(嵐の番人、Q-5 の案。絵は Phase 5)。大きな円盤に 4 つの砲口と真ん中の目。打ち合いで返す段の間は外に盾の輪を回し、
+## 輪の外の点の数で「何段の弾から通るか」を見せる。上に名前と体力の帯。
+func _draw_boss(e: Dictionary, c: Vector2, target: Vector2) -> void:
+	var r := float(e["radius"])
+	var aim := (target - c).normalized()
+	for i in 4:
+		var d := aim.rotated(TAU * i / 4.0 + PI / 4.0)
+		draw_line(c, c + d * r * 1.35, Kit.C_ENEMY_DARK, r * 0.32)
+	draw_circle(c, r, Kit.C_ENEMY)
+	draw_arc(c, r, 0.0, TAU, 48, Kit.C_ENEMY_DARK, 4.0)
+	draw_circle(c, r * 0.42, Kit.C_ENEMY_DARK)
+	draw_circle(c + aim * r * 0.16, r * 0.2, Kit.C_WARN)  # 目は自分を追う
+	var need := int(Kinds.phase_of(e)["rally_below"])
+	if need > 1:
+		var spin := float(world.tick) * 0.02
+		for k in 3:
+			draw_arc(c, r + 14.0, spin + TAU * k / 3.0, spin + TAU * k / 3.0 + TAU / 5.0, 16, Kit.C_SHIELD, 6.0)
+		for i in need:
+			draw_circle(c + Vector2(-8.0 * (need - 1) + 16.0 * i, r + 30.0), 5.0, Kit.C_WARN)
+	var bar := Rect2(B.SCREEN_W / 2.0 - 300.0, 52.0, 600.0, 12.0)
+	draw_string(Kit.font(), Vector2(bar.position.x, bar.position.y - 8.0), S.BOSS_1, HORIZONTAL_ALIGNMENT_LEFT, 300.0, 18, Kit.C_TEXT)
+	if need > 1:
+		draw_string(Kit.font(), Vector2(bar.position.x + 300.0, bar.position.y - 8.0), S.boss_rally(need), HORIZONTAL_ALIGNMENT_RIGHT, 300.0, 16, Kit.C_WARN)
+	draw_rect(bar, Kit.C_PANEL)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(e["hp"]) / float(B.ENEMY_HP[e["kind"]]), bar.size.y)), Kit.C_HP)
+	draw_rect(bar, Kit.C_TEXT, false, 2.0)
 
 
 ## 撃つ前の予兆(§9.6・§9.10)。sniper は自分へ伸びる照準の線、他は敵を囲んで縮む輪。どちらも撃つ時刻が近いほど濃い。
@@ -292,7 +361,7 @@ func _draw_top() -> void:
 	for pop: Dictionary in fx.popups:
 		var t := float(now - int(pop["at"])) / B.POPUP_MS
 		var at := to_screen(pop["pos"]) + Vector2(-200.0, -60.0 - 40.0 * t)
-		var f := ThemeDB.fallback_font
+		var f := Kit.font()
 		_top.draw_string_outline(f, at, pop["text"], HORIZONTAL_ALIGNMENT_CENTER, 400.0, 44, 8, Color(Kit.C_BG, 1.0 - t))
 		_top.draw_string(f, at, pop["text"], HORIZONTAL_ALIGNMENT_CENTER, 400.0, 44, Color(Kit.C_TEXT, 1.0 - t))
 	# 被弾の止め(D-8): 画面を暗くし、当たった弾をその形で描き直して囲む。揺れ・光の設定に関わらず出す(INV-6)

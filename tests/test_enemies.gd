@@ -168,7 +168,7 @@ func test_telegraph_min_for_every_enemy_and_pattern() -> bool:
 			for i in s["sections"].size():
 				var sec: Dictionary = s["sections"][i]
 				for en: Dictionary in sec["enemies"]:
-					var e := Kinds.make(1, en["kind"], Vector2(en["pos"][0], en["pos"][1]), en["pattern_data"], i, sec["x0"], sec["x1"])
+					var e := Kinds.make(1, en["kind"], Vector2(en["pos"][0], en["pos"][1]), en["pattern_data"], i, sec["x0"], sec["x1"], en.get("patterns_data", {}))
 					var sink := preload("res://core/bullets.gd").new()
 					var tel: Array = []
 					var shots := 0
@@ -179,7 +179,7 @@ func test_telegraph_min_for_every_enemy_and_pattern() -> bool:
 							shots += 1
 							var prev: Array = tel.slice(tel.size() - B.TELEGRAPH_MIN_TICKS)
 							ok(prev.size() == B.TELEGRAPH_MIN_TICKS and prev.all(func(v: int) -> bool: return v > 0),
-								"%s(%s)の %d 発目の前の予兆: %s" % [en["kind"], en["pattern"], shots, prev])
+								"%s(%s)の %d 発目の前の予兆: %s" % [en["kind"], en.get("pattern", "段の撃ち方"), shots, prev])
 						tel.append(int(e["telegraph"]))
 						sink.list.clear()
 					ok(shots >= 2, "%s が撃たない" % en["kind"])

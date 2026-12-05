@@ -5,14 +5,16 @@ extends RefCounted
 
 const TICK_HZ := 120
 const MAX_STEPS_PER_FRAME := 8
-const SMOKE_SECONDS := 1.0  # --smoke で面の画面を出してから、自動で遊ぶ試験へ移るまで(§9.11)
-const SMOKE_LATENCY_SECONDS := 0.6  # --smoke で遅れを測る画面に押しを流す長さ
-const SMOKE_PRESS_EVERY := 4  # --smoke で何フレームごとに押すか
+const SMOKE_SECONDS := 1.0  # --smoke でタイトルを出してから、画面を通す試験へ移るまで(§9.11)
+const SMOKE_LATENCY_SECONDS := 0.6  # --smoke でタイミング合わせの画面に押しを流す長さ
 const SMOKE_MAX_TICKS := 120 * 600  # 自動で遊ぶ試験の打ち切り(10 分)
+const SMOKE_STEPS_PER_FRAME := 400  # --smoke で面の画面を bot で遊ぶ時、1 フレームに回す step の数(実時間を待たない)
+const SMOKE_WAIT_SECONDS := 30.0  # --smoke で画面が替わるのを待つ上限
+const STAGE_END_SECONDS := 1.5  # 面が済んでから結果の画面へ移るまで(「面クリア」を見せる)
 const BENCH_BULLETS := 300  # §8.2: 弾 300 発の時の step の時間
 const BENCH_STEPS := 600
 
-# 判定のずれの設定の範囲(FR-19、tick)。既定は 0(R-1 は未測定。起動引数 --offset=N で変えられる)
+# 判定のずれの設定の範囲(FR-19、tick)。既定は 0(R-1 は未測定。設定の画面とタイミング合わせで変える)
 const OFFSET_MIN := -10
 const OFFSET_MAX := 10
 const OFFSET_DEFAULT := 0
@@ -67,20 +69,43 @@ const ORB_MAX_RADIUS := 44.0
 const BULLET_MARGIN := 64.0  # 画面の外へこれだけ出たら消す
 
 # 敵(§9.6)。体力は §9.6 の値。shielder の体力は仕様書に無い(2 にした)
-const ENEMY_HP := {"turret": 1, "walker": 1, "heavy_gun": 2, "splitter": 1, "orb_mage": 2, "shielder": 2, "sniper": 1}
-const ENEMY_RADIUS := {"turret": 26.0, "walker": 24.0, "heavy_gun": 30.0, "splitter": 22.0, "orb_mage": 26.0, "shielder": 26.0, "sniper": 22.0}
+# boss_1 の体力と大きさは Phase 3 の案(仕様書に無い。Q-5「おすすめで作る」)
+const ENEMY_HP := {"turret": 1, "walker": 1, "heavy_gun": 2, "splitter": 1, "orb_mage": 2, "shielder": 2, "sniper": 1, "boss_1": 12}
+const ENEMY_RADIUS := {"turret": 26.0, "walker": 24.0, "heavy_gun": 30.0, "splitter": 22.0, "orb_mage": 26.0, "shielder": 26.0, "sniper": 22.0, "boss_1": 56.0}
 # 動き(仕様書に値は無い): 歩く敵は家の位置から左右 range px の間を speed px/秒で往復する(区画の中に収める)
 const PATROL := {"walker": {"speed": 60.0, "range": 160.0}, "shielder": {"speed": 50.0, "range": 140.0}, "orb_mage": {"speed": 20.0, "range": 60.0}}
 const BOB_PX := 14.0  # splitter が上下に浮く幅(片側)
 const BOB_TICKS := 360  # その周期
 # 予兆(§9.10 の TELEGRAPH_MIN_TICKS = 48)。全部の敵が、撃つ前の TELEGRAPH_TICKS の間 telegraph を出す。sniper は照準の線
 const TELEGRAPH_MIN_TICKS := 48
-const TELEGRAPH_TICKS := {"sniper": 72}  # 書いていない敵は TELEGRAPH_MIN_TICKS
+const TELEGRAPH_TICKS := {"sniper": 72, "boss_1": 60}  # 書いていない敵は TELEGRAPH_MIN_TICKS
+
+# ボス(§9.6。形と撃ち方は Q-5 で「おすすめで作る」→ Phase 3 の案「嵐の番人」。依頼者が後で変えられるようにここに寄せる)。
+# 動かない。体力が from_hp 以下になると次の段へ移り、patterns を順に撃つ(撃ち方は data/patterns)。
+# rally_below: 段(level)がこれ未満の返した弾は、盾持ちと同じに打ち合いで返す(D-9)。段がこれ以上の弾は当たり、傷は段の数。
+# 段 1 は普通に返せば当たる → 段 2 は 1 度打ち合ってから → 段 3 は 2 度打ち合ってから、と打ち合いを教える。重い弾は転がって避けられる(見切りは要らない)
+const BOSS := {
+	"boss_1": {"phases": [
+		{"from_hp": 12, "patterns": ["boss1_fan3", "boss1_fan3", "boss1_red"], "rally_below": 1},
+		{"from_hp": 8, "patterns": ["boss1_fan3", "boss1_heavy"], "rally_below": 2},
+		{"from_hp": 4, "patterns": ["boss1_fan5", "boss1_split"], "rally_below": 3},
+	]},
+}
+
+const AREAS := 4  # 区域の数(§3)
+const STAGES_PER_AREA := 5  # 区域ごとの普通の面の数(§3)
+const BOSS_STAGE := 6  # ボス面の番号(data/stages/<区域>/6.json)
 
 const SCREEN_W := 1280.0
 const SCREEN_H := 720.0
 
-# 演出(ui)。揺れは起動引数 --shake=0|0.5|1、白い光は --flash=0|1 で切る(共通 §4)
+# 設定(FR-21・共通 §4)。揺れは 0・半分・普通、白い光は入り切り。音量は 0〜1 を SFX_STEP ずつ
+const SHAKE_LEVELS := {"off": 0.0, "half": 0.5, "full": 1.0}
+const SHAKE_ORDER := ["full", "half", "off"]  # 設定の画面で押すたびにこの順に替わる
+const DEFAULT_SFX := 0.8
+const SFX_STEP := 0.1
+
+# 演出(ui)。揺れの大きさは設定の SHAKE_LEVELS を掛け、白い光は設定で切る(共通 §4)
 const SHAKE_PARRY := 4.0  # px
 const SHAKE_PERFECT := 9.0
 const SHAKE_KILL := 7.0
