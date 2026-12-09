@@ -1,0 +1,1 @@
+{ "version": 1, "name": "boss4_split3", "bullet": "split", "speed": 280, "count": 3, "spread_deg": 36, "interval_ticks": 110, "aim": "player" }

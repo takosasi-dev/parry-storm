@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "4-1",
+  "kind": "normal",
+  "width": 5120,
+  "solids": [
+    { "x": 0, "y": 640, "w": 5120, "h": 80 },
+    { "x": 2730, "y": 420, "w": 60, "h": 20 }
+  ],
+  "player_start": [160, 640],
+  "sections": [
+    { "x0": 0, "x1": 1280, "enemies": [
+      { "kind": "turret", "pos": [1000, 586], "pattern": "white_fan5" },
+      { "kind": "splitter", "pos": [1180, 400], "pattern": "split_fan3" }
+    ] },
+    { "x0": 1280, "x1": 2560, "enemies": [
+      { "kind": "walker", "pos": [2180, 586], "pattern": "walker_white_red" },
+      { "kind": "turret", "pos": [2380, 586], "pattern": "red_white_fan3" },
+      { "kind": "orb_mage", "pos": [2500, 580], "pattern": "orb_single" }
+    ] },
+    { "x0": 2560, "x1": 3840, "enemies": [
+      { "kind": "turret", "pos": [2760, 366], "pattern": "white_fast" },
+      { "kind": "heavy_gun", "pos": [3560, 580], "pattern": "heavy_fast" },
+      { "kind": "sniper", "pos": [3760, 586], "pattern": "sniper_faster" }
+    ] },
+    { "x0": 3840, "x1": 5120, "enemies": [
+      { "kind": "turret", "pos": [4880, 586], "pattern": "white_single_slow" },
+      { "kind": "turret", "pos": [4990, 586], "pattern": "white_single_slow" },
+      { "kind": "shielder", "pos": [4740, 586], "pattern": "shielder_fan3" },
+      { "kind": "splitter", "pos": [5070, 380], "pattern": "split_single" }
+    ] }
+  ],
+  "grade": { "par_seconds": 150, "s_multi": 1 }
+}

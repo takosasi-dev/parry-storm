@@ -1,0 +1,1 @@
+{ "version": 1, "name": "orb_fan3", "bullet": "orb", "speed": 160, "count": 3, "spread_deg": 50, "interval_ticks": 260, "aim": "player" }

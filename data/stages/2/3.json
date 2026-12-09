@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "2-3",
+  "kind": "normal",
+  "width": 5120,
+  "solids": [
+    { "x": 0, "y": 640, "w": 5120, "h": 80 },
+    { "x": 2730, "y": 420, "w": 60, "h": 20 }
+  ],
+  "player_start": [160, 640],
+  "sections": [
+    { "x0": 0, "x1": 1280, "enemies": [
+      { "kind": "orb_mage", "pos": [1000, 580], "pattern": "orb_fan3" },
+      { "kind": "turret", "pos": [1200, 586], "pattern": "white_single_slow" }
+    ] },
+    { "x0": 1280, "x1": 2560, "enemies": [
+      { "kind": "turret", "pos": [2180, 586], "pattern": "white_fan3" },
+      { "kind": "turret", "pos": [2290, 586], "pattern": "white_fan3" },
+      { "kind": "orb_mage", "pos": [2480, 580], "pattern": "orb_single" }
+    ] },
+    { "x0": 2560, "x1": 3840, "enemies": [
+      { "kind": "turret", "pos": [2760, 366], "pattern": "white_fast" },
+      { "kind": "orb_mage", "pos": [3500, 580], "pattern": "orb_single" },
+      { "kind": "splitter", "pos": [3720, 400], "pattern": "split_fan3" }
+    ] },
+    { "x0": 3840, "x1": 5120, "enemies": [
+      { "kind": "walker", "pos": [4760, 586], "pattern": "walker_white_red" },
+      { "kind": "orb_mage", "pos": [4920, 580], "pattern": "orb_fan3" },
+      { "kind": "turret", "pos": [5070, 586], "pattern": "white_fan3" }
+    ] }
+  ],
+  "grade": { "par_seconds": 150, "s_multi": 1 }
+}

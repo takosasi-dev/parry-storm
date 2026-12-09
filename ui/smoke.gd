@@ -1,7 +1,8 @@
 # --smoke(§9.11): 窓なしで、画面を本物の入力(ゲームパッドの A・B・十字キーと動作)で通す。
 # タイトル → 区域選択 → 1-1 を bot で遊ぶ → 結果 → 保存される → 次の面 → 一時停止と続ける → 窓から離れて自動で止まる → 区域選択へ →
-# タイトル → 設定(音量・揺れを変えて保存される)→ タイミング合わせ(押しを数える)→ もどる。
-# その後に core の試験: 区域 1 の 6 面を bot で通す・わざと倒れて戻る・弾 300 発の step の時間・タイミング合わせの計算。全部通れば SMOKE_OK。
+# タイトル → 設定(音量・揺れを変えて保存される)→ タイミング合わせ(押しを数える)→ もどる →
+# 区域の解放の鎖(区域 1〜4 の最初の面とボス面を bot で遊び、ボスで次の区域が開いて保存される。区域の札もパッドで選ぶ)・曲が 4 曲とも入っている。
+# その後に core の試験: 区域 1〜4 の全部の面を bot で通す(面ごとの step の時間)・わざと倒れて戻る・弾 300 発の step の時間・タイミング合わせ。全部通れば SMOKE_OK。
 extends Node
 
 const B := preload("res://core/balance.gd")
@@ -72,6 +73,8 @@ func _saved() -> Variant:
 
 func run() -> void:
 	var ok := await _screens()
+	ok = await _unlock_chain() and ok
+	ok = _smoke_bgm() and ok
 	var play_ok := _smoke_play()
 	var fail_ok := _smoke_fail()
 	var b := Bot.bench(B.BENCH_BULLETS, B.BENCH_STEPS)
@@ -111,8 +114,8 @@ func _screens() -> bool:
 	main.bot_play = false
 	var saved: Variant = _saved()
 	var rec: Variant = saved["stages"].get("1-1") if saved is Dictionary else null
-	print("SMOKE flow result=%s saved_1_1=%s focus=%s" % [played, rec, _focus_text()])
-	if not played or rec == null or rec["grade"] != "S":
+	print("SMOKE flow result=%s saved_1_1=%s focus=%s bgm=%s" % [played, rec, _focus_text(), main.bgm.current])
+	if not played or rec == null or rec["grade"] != "S" or main.bgm.current != "area1":
 		bad.append("result_save")
 	# 次の面 → 一時停止 → 続ける → 窓から離れて自動で止まる → 区域選択へ
 	await _pad(JOY_BUTTON_A)
@@ -140,11 +143,12 @@ func _screens() -> bool:
 	await _pad(JOY_BUTTON_A)
 	var in_settings := await _wait(func() -> bool: return main.top() is Settings, 5.0)
 	await _pad(JOY_BUTTON_DPAD_LEFT)
-	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_DPAD_DOWN)  # 曲の音量
+	await _pad(JOY_BUTTON_DPAD_DOWN)  # 画面の揺れ
 	await _pad(JOY_BUTTON_A)
 	saved = _saved()
 	var st: Variant = saved["settings"] if saved is Dictionary else {}
-	print("SMOKE settings open=%s saved=%s bus_db=%.1f" % [in_settings, st, AudioServer.get_bus_volume_db(0)])
+	print("SMOKE settings open=%s saved=%s sfx_bus_db=%.1f" % [in_settings, st, AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Sfx"))])
 	if not (in_settings and st is Dictionary and is_equal_approx(float(st.get("sfx", 0)), B.DEFAULT_SFX - B.SFX_STEP) and st.get("shake") == B.SHAKE_ORDER[1]):
 		bad.append("settings")
 	# 設定 → タイミング合わせ(十字キーで下へ 3 つ)→ 弾くを押す → B でもどる
@@ -171,31 +175,117 @@ func _screens() -> bool:
 	return bad.is_empty()
 
 
-## 区域 1 の 6 面(1-1〜1-5 とボス)を bot で通し、出るはずの events を数える(見切り・普通・まとめ 2・全部の面が済む・転がる・
-## 赤を弾いていない・7 種の敵とボスを全部倒す・盾で返されて打ち合い・ボスの段が替わる・1-1 は評価 S)。
+## 区域の解放の鎖(FR-17): タイトル → 区域選択。区域 1〜4 の順に、区域の札をパッドで選び(区域 1 はそのまま)、最初の面とボス面を bot で遊ぶ。
+## ボス面の結果で次の区域が開き(区域 4 の後は開かない)、保存に区域の数と 2 つの面の記録が残る。面を始めると、その区域の曲になる。
+func _unlock_chain() -> bool:
+	var bad: Array = []
+	await _pad(JOY_BUTTON_B)  # 設定 → タイトル
+	await _wait(func() -> bool: return main.top() is Title, 5.0)
+	await _pad(JOY_BUTTON_A)
+	await _wait(func() -> bool: return main.screen is AreaSelect, 5.0)
+	for a in range(1, B.AREAS + 1):
+		if a > 1:  # 面の一覧の一番上から上へ出ると今の区域の札。右へ 1 つで開いたばかりの区域
+			await _pad(JOY_BUTTON_DPAD_UP)
+			var on_tab := _focus_text()
+			await _pad(JOY_BUTTON_DPAD_RIGHT)
+			if _focus_text() != S.area_tab(a, true, true):
+				bad.append("tab%d(%s)" % [a, on_tab])
+			await _pad(JOY_BUTTON_A)
+		var first := _focus_text()
+		var rows := []
+		for n: int in [1, B.BOSS_STAGE]:
+			if n == B.BOSS_STAGE:  # 結果 → B で区域選択 → ボス面まで下へ
+				await _pad(JOY_BUTTON_B)
+				await _wait(func() -> bool: return main.screen is AreaSelect, 5.0)
+				for i in B.BOSS_STAGE - 1:
+					await _pad(JOY_BUTTON_DPAD_DOWN)
+			main.bot_play = true
+			await _pad(JOY_BUTTON_A)
+			var played := await _wait(func() -> bool: return main.screen is Result, B.SMOKE_WAIT_SECONDS)
+			main.bot_play = false
+			var info: Dictionary = main.screen.info if played else {}
+			rows.append("%s:%s" % [info.get("id", "-"), info.get("grade", "-")])
+			if not played or info["id"] != "%d-%d" % [a, n] or main.bgm.current != "area%d" % a:
+				bad.append("%d-%d" % [a, n])
+			elif n == B.BOSS_STAGE and int(info["rec"]["opened_area"]) != (a + 1 if a < B.AREAS else 0):
+				bad.append("open%d" % a)
+		var saved: Variant = _saved()
+		var open: int = saved["areas_open"] if saved is Dictionary else 0
+		print("SMOKE unlock area=%d first=%s played=%s areas_open=%d" % [a, first, ",".join(rows), open])
+		if open != mini(a + 1, B.AREAS) or not first.begins_with("%d-1" % a):
+			bad.append("area%d" % a)
+		await _pad(JOY_BUTTON_B)  # 結果 → 区域選択
+		await _wait(func() -> bool: return main.screen is AreaSelect, 5.0)
+	var saved: Variant = _saved()
+	var recs: int = saved["stages"].size() if saved is Dictionary else 0
+	print("SMOKE unlock %s stages_saved=%d" % ["ok" if bad.is_empty() else "NG " + ",".join(bad), recs])
+	return bad.is_empty()
+
+
+## 曲: 書き出した exe の中に 4 曲とも入っていて、頭から尻まで繰り返す(曲は git に入れず書き出しの前に作るので、無音の exe を通さない)。
+func _smoke_bgm() -> bool:
+	var g: Node = main.bgm
+	var parts: Array = []
+	var good: bool = g.streams.size() == g.TRACKS.size()
+	for track: String in g.TRACKS:
+		var st: AudioStreamWAV = g.streams.get(track)
+		if st == null:
+			parts.append("%s=なし" % track)
+			continue
+		parts.append("%s=%.2fs loop=%d end=%d" % [track, st.get_length(), st.loop_mode, st.loop_end])
+		good = good and st.loop_mode == AudioStreamWAV.LOOP_FORWARD and st.get_length() > 15.0 and st.loop_end == g.frames(st)
+	print("SMOKE bgm %s %s" % [" ".join(parts), "ok" if good else "NG"])
+	return good
+
+
+## 区域 1〜4 の全部の面(普通 5 とボス 1 ずつ)を bot で通し、出るはずの events を数える(見切り・普通・まとめ 2・全部の面が済む・転がる・
+## 赤を弾いていない・7 種の敵とボス 4 体を全部倒す・盾で返されて打ち合い・ボスの段が替わる・1-1 は評価 S)。
+## 面ごとに 1 step の時間(中央値・最大、マイクロ秒)と画面の弾の最大数を出す(一番重い面を見る)。
 func _smoke_play() -> bool:
 	var ev: Array = []
 	var red := 0
 	var cleared := 0
 	var steps := 0
 	var grades: Array = []
-	for n in range(1, B.BOSS_STAGE + 1):
-		var got := StageStore.load_stage(1, n)
-		if not got["ok"]:
-			print("SMOKE play 1-%d を読めない %s" % [n, got["errors"]])
-			return false
-		var w := World.new(got["stage"], 1, 0)
-		var bot := Bot.new()
-		var r := bot.play(w, B.SMOKE_MAX_TICKS)
-		steps += int(r["steps"])
-		cleared += int(w.state() == "cleared")
-		grades.append(w.grade)
-		for e: Dictionary in r["events"]:
-			if e["type"] == "parry":
-				for id: int in e["bullet_ids"]:
-					if bot.kinds.get(id, "") == "red":
-						red += 1
-		ev.append_array(r["events"])
+	var total := 0
+	var heavy := {"id": "", "max_us": 0, "median_us": 0, "bullets": 0}
+	for a in range(1, B.AREAS + 1):
+		var line: Array = []
+		for n in range(1, B.BOSS_STAGE + 1):
+			total += 1
+			var got := StageStore.load_stage(a, n)
+			if not got["ok"]:
+				print("SMOKE play %d-%d を読めない %s" % [a, n, got["errors"]])
+				return false
+			var w := World.new(got["stage"], 1, 0)
+			var bot := Bot.new()
+			var times: Array = []
+			var most := 0
+			var events: Array = []
+			while not w.all_cleared() and times.size() < B.SMOKE_MAX_TICKS:
+				var inp := bot.decide(w)
+				var t0 := Time.get_ticks_usec()
+				w.step(inp)
+				times.append(Time.get_ticks_usec() - t0)
+				most = maxi(most, w.bullets.list.size())
+				events.append_array(w.events())
+			times.sort()
+			var med: int = times[times.size() / 2]
+			steps += times.size()
+			cleared += int(w.state() == "cleared")
+			grades.append(w.grade)
+			line.append("%s %s med=%d max=%d b=%d" % [w.stage["id"], w.grade if w.grade != "" else "-", med, times[-1], most])
+			if med > int(heavy["median_us"]):
+				heavy = {"id": w.stage["id"], "max_us": times[-1], "median_us": med, "bullets": most}
+			for e: Dictionary in events:
+				if e["type"] == "parry":
+					for id: int in e["bullet_ids"]:
+						if bot.kinds.get(id, "") == "red":
+							red += 1
+			ev.append_array(events)
+		print("SMOKE stages %s" % " | ".join(line))
+	print("SMOKE heaviest stage=%s median_us=%d max_us=%d bullets_max=%d(step の中央値が一番大きい面、書き出した exe で測った値)" % [
+		heavy["id"], heavy["median_us"], heavy["max_us"], heavy["bullets"]])
 	var perfect := ev.filter(func(e: Dictionary) -> bool: return e["type"] == "parry" and e["perfect"]).size()
 	var normal := ev.filter(func(e: Dictionary) -> bool: return e["type"] == "parry" and not e["perfect"]).size()
 	var multi2 := ev.filter(func(e: Dictionary) -> bool: return e["type"] == "multi_kill" and e["count"] == 2).size()
@@ -204,12 +294,15 @@ func _smoke_play() -> bool:
 		if e["type"] == "return_hit" and e["killed"]:
 			killed[e["kind"]] = true
 	print("SMOKE play stages=%d/%d steps=%d parry=%d perfect=%d multi_kill2=%d roll=%d hurt=%d whiff=%d red_parried=%d grades=%s" % [
-		cleared, B.BOSS_STAGE, steps, normal, perfect, multi2, Bot.count(ev, "roll"), Bot.count(ev, "hurt"), Bot.count(ev, "whiff"), red, ",".join(grades)])
+		cleared, total, steps, normal, perfect, multi2, Bot.count(ev, "roll"), Bot.count(ev, "hurt"), Bot.count(ev, "whiff"), red, ",".join(grades)])
 	print("SMOKE play killed=%s shield=%d rally=%d boss_phase=%d" % [
 		",".join(killed.keys()), Bot.count(ev, "shield"), Bot.count(ev, "rally"), Bot.count(ev, "boss_phase")])
-	return (cleared == B.BOSS_STAGE and perfect >= 1 and normal >= 1 and multi2 >= 1 and Bot.count(ev, "roll") >= 1 and red == 0
-		and Kinds.KINDS.all(func(k: String) -> bool: return killed.has(k)) and killed.has("boss_1")
-		and Bot.count(ev, "shield") >= 1 and Bot.count(ev, "rally") >= 1 and Bot.count(ev, "boss_phase") == 2 and grades[0] == "S")
+	var phases := 0  # ボスの段が替わる数(段の数 − 1 の和)
+	for k: String in B.BOSS:
+		phases += B.BOSS[k]["phases"].size() - 1
+	return (cleared == B.AREAS * B.BOSS_STAGE and perfect >= 1 and normal >= 1 and multi2 >= 1 and Bot.count(ev, "roll") >= 1 and red == 0
+		and Kinds.KINDS.all(func(k: String) -> bool: return killed.has(k)) and B.BOSS.keys().all(func(k: String) -> bool: return killed.has(k))
+		and Bot.count(ev, "shield") >= 1 and Bot.count(ev, "rally") >= 1 and Bot.count(ev, "boss_phase") == phases and grades[0] == "S")
 
 
 ## わざと倒れて戻る走り: 区画 4(体力が減る)で何もせず 5 回被弾 → 毎回 HURT_FREEZE_TICKS の間 tick が止まる → 区画 4 の入口からやり直し

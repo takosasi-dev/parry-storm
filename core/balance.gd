@@ -69,26 +69,50 @@ const ORB_MAX_RADIUS := 44.0
 const BULLET_MARGIN := 64.0  # 画面の外へこれだけ出たら消す
 
 # 敵(§9.6)。体力は §9.6 の値。shielder の体力は仕様書に無い(2 にした)
-# boss_1 の体力と大きさは Phase 3 の案(仕様書に無い。Q-5「おすすめで作る」)
-const ENEMY_HP := {"turret": 1, "walker": 1, "heavy_gun": 2, "splitter": 1, "orb_mage": 2, "shielder": 2, "sniper": 1, "boss_1": 12}
-const ENEMY_RADIUS := {"turret": 26.0, "walker": 24.0, "heavy_gun": 30.0, "splitter": 22.0, "orb_mage": 26.0, "shielder": 26.0, "sniper": 22.0, "boss_1": 56.0}
-# 動き(仕様書に値は無い): 歩く敵は家の位置から左右 range px の間を speed px/秒で往復する(区画の中に収める)
-const PATROL := {"walker": {"speed": 60.0, "range": 160.0}, "shielder": {"speed": 50.0, "range": 140.0}, "orb_mage": {"speed": 20.0, "range": 60.0}}
+# ボスの体力と大きさは Phase 3(boss_1)・Phase 4(boss_2〜4)の案(仕様書に無い。Q-5「おすすめで作る」)
+const ENEMY_HP := {"turret": 1, "walker": 1, "heavy_gun": 2, "splitter": 1, "orb_mage": 2, "shielder": 2, "sniper": 1,
+	"boss_1": 12, "boss_2": 14, "boss_3": 16, "boss_4": 20}
+const ENEMY_RADIUS := {"turret": 26.0, "walker": 24.0, "heavy_gun": 30.0, "splitter": 22.0, "orb_mage": 26.0, "shielder": 26.0, "sniper": 22.0,
+	"boss_1": 56.0, "boss_2": 50.0, "boss_3": 64.0, "boss_4": 60.0}
+# 動き(仕様書に値は無い): 歩く敵は家の位置から左右 range px の間を speed px/秒で往復する(区画の中に収める)。
+# boss_2・boss_4 も同じ決まりで宙を往復する(Phase 4 の案。普通で返すと「撃った時の位置」へ飛ぶので外れることがあり、見切りで狙う理由になる)
+const PATROL := {"walker": {"speed": 60.0, "range": 160.0}, "shielder": {"speed": 50.0, "range": 140.0}, "orb_mage": {"speed": 20.0, "range": 60.0},
+	"boss_2": {"speed": 60.0, "range": 300.0}, "boss_4": {"speed": 36.0, "range": 200.0}}
 const BOB_PX := 14.0  # splitter が上下に浮く幅(片側)
 const BOB_TICKS := 360  # その周期
 # 予兆(§9.10 の TELEGRAPH_MIN_TICKS = 48)。全部の敵が、撃つ前の TELEGRAPH_TICKS の間 telegraph を出す。sniper は照準の線
 const TELEGRAPH_MIN_TICKS := 48
-const TELEGRAPH_TICKS := {"sniper": 72, "boss_1": 60}  # 書いていない敵は TELEGRAPH_MIN_TICKS
+const TELEGRAPH_TICKS := {"sniper": 72, "boss_1": 60, "boss_2": 60, "boss_3": 72, "boss_4": 60}  # 書いていない敵は TELEGRAPH_MIN_TICKS
 
-# ボス(§9.6。形と撃ち方は Q-5 で「おすすめで作る」→ Phase 3 の案「嵐の番人」。依頼者が後で変えられるようにここに寄せる)。
-# 動かない。体力が from_hp 以下になると次の段へ移り、patterns を順に撃つ(撃ち方は data/patterns)。
+# ボス(§9.6。形と撃ち方は Q-5 で「おすすめで作る」→ Phase 3 の案「嵐の番人」、Phase 4 の案 boss_2〜4。依頼者が後で変えられるようにここに寄せる)。
+# 体力が from_hp 以下になると次の段へ移り、patterns を順に撃つ(撃ち方は data/patterns)。動くのは PATROL にあるボスだけ。
 # rally_below: 段(level)がこれ未満の返した弾は、盾持ちと同じに打ち合いで返す(D-9)。段がこれ以上の弾は当たり、傷は段の数。
 # 段 1 は普通に返せば当たる → 段 2 は 1 度打ち合ってから → 段 3 は 2 度打ち合ってから、と打ち合いを教える。重い弾は転がって避けられる(見切りは要らない)
+# boss_1 の体力と段 2 の重い弾は 2026-12-09 の決定で「このまま」。
 const BOSS := {
 	"boss_1": {"phases": [
 		{"from_hp": 12, "patterns": ["boss1_fan3", "boss1_fan3", "boss1_red"], "rally_below": 1},
 		{"from_hp": 8, "patterns": ["boss1_fan3", "boss1_heavy"], "rally_below": 2},
 		{"from_hp": 4, "patterns": ["boss1_fan5", "boss1_split"], "rally_below": 3},
+	]},
+	# 霧の渡り鳥(区域 2): 宙を左右に渡る。分かれる弾と大玉を混ぜる。動く的に当てる(見切りで狙う)ことを求める
+	"boss_2": {"phases": [
+		{"from_hp": 14, "patterns": ["boss2_fan3", "boss2_split"], "rally_below": 1},
+		{"from_hp": 9, "patterns": ["boss2_orb", "boss2_fan3", "boss2_split"], "rally_below": 2},
+		{"from_hp": 4, "patterns": ["boss2_fan5", "boss2_red", "boss2_split"], "rally_below": 3},
+	]},
+	# 砂の城塞(区域 3): 床に据わる大きな砦。重い弾(見切りでだけ返せる)と、照準の長い速い弾。届く直前まで待つことを求める
+	"boss_3": {"phases": [
+		{"from_hp": 16, "patterns": ["boss3_heavy", "boss3_snipe"], "rally_below": 1},
+		{"from_hp": 11, "patterns": ["boss3_heavy3", "boss3_red3", "boss3_snipe"], "rally_below": 2},
+		{"from_hp": 5, "patterns": ["boss3_heavy", "boss3_split", "boss3_snipe", "boss3_red3"], "rally_below": 3},
+	]},
+	# 嵐の目(区域 4): ゆっくり宙を動き、弾 5 種を全部使う 4 段。最後の段は段 4 の弾(3 度打ち合った弾)だけが通る
+	"boss_4": {"phases": [
+		{"from_hp": 20, "patterns": ["boss4_fan5", "boss4_red3"], "rally_below": 1},
+		{"from_hp": 15, "patterns": ["boss4_heavy", "boss4_split3", "boss4_orb"], "rally_below": 2},
+		{"from_hp": 10, "patterns": ["boss4_snipe", "boss4_heavy", "boss4_fan5"], "rally_below": 3},
+		{"from_hp": 5, "patterns": ["boss4_fan5", "boss4_split3", "boss4_red3"], "rally_below": 4},
 	]},
 }
 
@@ -103,7 +127,8 @@ const SCREEN_H := 720.0
 const SHAKE_LEVELS := {"off": 0.0, "half": 0.5, "full": 1.0}
 const SHAKE_ORDER := ["full", "half", "off"]  # 設定の画面で押すたびにこの順に替わる
 const DEFAULT_SFX := 0.8
-const SFX_STEP := 0.1
+const SFX_STEP := 0.1  # 曲の音量のつまみも同じ刻み
+const DEFAULT_BGM := 0.6  # 曲の音量の既定(Phase 4。仕様書に値は無い)
 
 # 演出(ui)。揺れの大きさは設定の SHAKE_LEVELS を掛け、白い光は設定で切る(共通 §4)
 const SHAKE_PARRY := 4.0  # px

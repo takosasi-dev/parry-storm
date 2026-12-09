@@ -1,7 +1,7 @@
 # 敵の決まり(§9.6): 7 種の動き・撃ち方・予兆。撃つのは、敵が今の区画にいて画面に入っている間だけ(画面の外から撃たない)。
 # 撃つ前の TELEGRAPH_TICKS(全部 TELEGRAPH_MIN_TICKS 以上)の間、telegraph に撃つまでの残り tick を出す。sniper は照準の線(ui)。
 # 歩く敵は家の位置から左右に往復し、向きは歩く向き(shielder は前に盾)。他は自分の方を向く。返した弾を盾で返すかもここで決める。
-# ボス(B.BOSS)は動かず、体力で段を移り、段の撃ち方を順に撃つ。段の rally_below 未満の返した弾は打ち合いで返す。
+# ボス(B.BOSS)は体力で段を移り、段の撃ち方を順に撃つ。段の rally_below 未満の返した弾は打ち合いで返す。B.PATROL にあるボスは歩く敵と同じに往復する。
 extends RefCounted
 
 const B := preload("res://core/balance.gd")

@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "3-3",
+  "kind": "normal",
+  "width": 5120,
+  "solids": [
+    { "x": 0, "y": 640, "w": 5120, "h": 80 },
+    { "x": 1450, "y": 420, "w": 60, "h": 20 },
+    { "x": 4010, "y": 420, "w": 60, "h": 20 }
+  ],
+  "player_start": [160, 640],
+  "sections": [
+    { "x0": 0, "x1": 1280, "enemies": [
+      { "kind": "shielder", "pos": [900, 586], "pattern": "shielder_fan3" },
+      { "kind": "turret", "pos": [1150, 586], "pattern": "red_white_fan3" }
+    ] },
+    { "x0": 1280, "x1": 2560, "enemies": [
+      { "kind": "sniper", "pos": [1480, 366], "pattern": "sniper_faster" },
+      { "kind": "heavy_gun", "pos": [2430, 580], "pattern": "heavy_single" },
+      { "kind": "walker", "pos": [2230, 586], "pattern": "walker_white_red" }
+    ] },
+    { "x0": 2560, "x1": 3840, "enemies": [
+      { "kind": "turret", "pos": [3560, 586], "pattern": "white_fast" },
+      { "kind": "turret", "pos": [3670, 586], "pattern": "white_fast" },
+      { "kind": "shielder", "pos": [3780, 586], "pattern": "shielder_white" }
+    ] },
+    { "x0": 3840, "x1": 5120, "enemies": [
+      { "kind": "sniper", "pos": [4040, 366], "pattern": "sniper_fast" },
+      { "kind": "heavy_gun", "pos": [4840, 580], "pattern": "heavy_fast" },
+      { "kind": "sniper", "pos": [5060, 586], "pattern": "sniper_faster" }
+    ] }
+  ],
+  "grade": { "par_seconds": 150, "s_multi": 1 }
+}

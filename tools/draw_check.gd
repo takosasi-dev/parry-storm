@@ -1,8 +1,8 @@
 # 面の画面の描く関数(_draw・_draw_top)を、中身のある状態で窓なしのまま実際に回す確かめ。
 # 構え・弾 5 種と見切りで返した弾と段 3 の弾・敵 7 種の形と予兆・倒した敵の白い光・まとめの数・打ち合いの段・弾いた輪・
 # 被弾の止めの囲みを置いて数フレーム回し、描いた回数を印字する。
-# 実行: python tools/gd.py run res://tools/draw_check.gd [面の番号]   描く関数が呼ばれ、スクリプトの誤りが無ければ DRAW_OK。
-# 面の番号の既定は 5(1-5 に敵 7 種がいる)。6 でボス面(ボスの形・盾の輪・体力の帯)。
+# 実行: python tools/gd.py run res://tools/draw_check.gd [面の番号] [区域]   描く関数が呼ばれ、スクリプトの誤りが無ければ DRAW_OK。
+# 面の番号の既定は 5(1-5 に敵 7 種がいる)。6 でボス面(ボスの形・盾の輪・体力の帯)。区域の既定は 1(例: 6 3 で砂の城塞)。
 extends SceneTree
 
 const StageView := preload("res://ui/stage_view.gd")
@@ -16,7 +16,7 @@ var _frames := 0
 func _initialize() -> void:
 	_v = StageView.new()
 	var args := OS.get_cmdline_user_args()
-	_v.stage = StageStore.load_stage(1, int(args[0]) if args.size() > 0 else 5)["stage"]
+	_v.stage = StageStore.load_stage(int(args[1]) if args.size() > 1 else 1, int(args[0]) if args.size() > 0 else 5)["stage"]
 	_v.sheet = Sprites.load_sheet("player")
 	_v.offset = 10
 	root.add_child(_v)

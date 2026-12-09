@@ -48,13 +48,13 @@ func test_broken_save_is_moved_aside_and_new_one_starts() -> bool:
 func test_bad_values_fall_back_one_by_one() -> bool:
 	_clean()
 	_write(JSON.stringify({"version": 1, "areas_open": 9, "offset_ticks": -50, "stages": {"1-1": {"grade": "Z", "best_ticks": 10}, "1-2": {"grade": "A", "best_ticks": 300}},
-		"settings": {"sfx": 3, "shake": "big", "flash": "yes"}, "keymap": {"jump": 75, "dance": 70, "parry": -1}}))
+		"settings": {"sfx": 3, "bgm": -1, "shake": "big", "flash": "yes"}, "keymap": {"jump": 75, "dance": 70, "parry": -1}}))
 	var s := Save.new(PATH)
 	ok(not s.broken, "形は読める")
 	eq(s.areas_open(), B.AREAS, "区域は上限まで")
 	eq(s.offset(), B.OFFSET_MIN, "ずれは範囲に切る")
 	eq(s.data["stages"].keys(), ["1-2"], "知らない評価の記録は捨てる")
-	eq(s.settings(), {"sfx": 1.0, "shake": "full", "flash": true}, "変な設定は既定に戻す(音量は切る)")
+	eq(s.settings(), {"sfx": 1.0, "bgm": 0.0, "shake": "full", "flash": true}, "変な設定は既定に戻す(音量は切る)")
 	eq(s.keymap(), {"jump": 75}, "知らない動作と変な値は捨てる")
 	_clean()
 	return true
@@ -93,10 +93,11 @@ func test_settings_offset_and_keys_persist() -> bool:
 	s.set_setting("shake", "off")
 	s.set_setting("flash", false)
 	s.set_setting("sfx", 0.3)
+	s.set_setting("bgm", 0.2)
 	s.set_offset(4)
 	s.set_key("parry", KEY_L)
 	var t := Save.new(PATH)
-	eq(t.settings(), {"sfx": 0.3, "shake": "off", "flash": false}, "設定が残る")
+	eq(t.settings(), {"sfx": 0.3, "bgm": 0.2, "shake": "off", "flash": false}, "設定が残る")
 	eq(t.offset(), 4, "ずれが残る")
 	eq(t.keymap(), {"parry": KEY_L}, "割り当てが残る")
 	t.set_offset(99)

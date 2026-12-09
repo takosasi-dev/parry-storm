@@ -1,4 +1,4 @@
-# 保存の読み書き(§9.11・共通 §3): user://save.json。区域の解放・面ごとの最高(評価と時間)・設定・キーの割り当て・判定のずれ。
+# 保存の読み書き(§9.11・共通 §3): user://save.json。区域の解放・面ごとの最高(評価と時間)・設定(効果音と曲の音量・揺れ・光)・キーの割り当て・判定のずれ。
 # 読めない・形が違う時は壊れた物を save.broken.json に退避し、新しい save.json で始める(§10)。書けなくても止めない。
 # 形は KnockChain 仕様書 §9.10 の形(rooms → stages、best_chain は無い)に offset_ticks を足した物。写し元の形: dash-cut の save/save_store.gd(コミット 0463461)。
 extends RefCounted
@@ -23,7 +23,7 @@ func _init(p_path: String = PATH) -> void:
 
 static func defaults() -> Dictionary:
 	return {"version": VERSION, "areas_open": 1, "stages": {}, "offset_ticks": B.OFFSET_DEFAULT,
-		"settings": {"sfx": B.DEFAULT_SFX, "shake": "full", "flash": true}, "keymap": {}}
+		"settings": {"sfx": B.DEFAULT_SFX, "bgm": B.DEFAULT_BGM, "shake": "full", "flash": true}, "keymap": {}}
 
 
 ## 退避する先(save.json → save.broken.json)。
@@ -66,8 +66,9 @@ static func parse(text: String) -> Variant:
 				out["stages"][id] = {"grade": r["grade"], "best_ticks": maxi(int(r["best_ticks"]), 0)}
 	var se: Variant = v.get("settings")
 	if se is Dictionary:
-		if _is_num(se.get("sfx")):
-			out["settings"]["sfx"] = clampf(float(se["sfx"]), 0.0, 1.0)
+		for k: String in ["sfx", "bgm"]:
+			if _is_num(se.get(k)):
+				out["settings"][k] = clampf(float(se[k]), 0.0, 1.0)
 		if se.get("shake") in B.SHAKE_LEVELS:
 			out["settings"]["shake"] = se["shake"]
 		if se.get("flash") is bool:

@@ -1,0 +1,1 @@
+{ "version": 1, "name": "boss4_red3", "bullet": "red", "speed": 320, "count": 3, "spread_deg": 40, "interval_ticks": 100, "aim": "player" }

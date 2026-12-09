@@ -1,7 +1,10 @@
 # 効果音の再生(仮の音)。assets/sfx/*.wav を読み、プレイヤーを順繰りに使って重ねて鳴らす。知らない名前・読めないファイルは音なしで続ける。
 # 同じ音を同じフレームに重ねない(共通 §4。2 回目からは鳴らさない)。
 # 写し元: parry-duel の audio/sfx.gd(コミット df8197f)。Web 用の unlock と音量の設定(Phase 3)を外し、同じフレームの重なりを止めた。
+# 鳴らすのは母線 Sfx(音量の設定は main が母線に掛ける。曲は母線 Bgm)。
 extends Node
+
+const BUS := "Sfx"
 
 const NAMES: Array = ["parry", "perfect", "whiff", "roll", "hurt", "kill", "multi", "clear"]
 # 同時に鳴らせる数。1 つのプレイヤーの max_polyphony で重ねると、pitch_scale を変えた時に鳴っている音まで動くので、分けて持つ
@@ -26,8 +29,10 @@ func _ready() -> void:
 			var stream := load(path) as AudioStream
 			if stream != null:
 				_streams[sound_name] = stream
+	preload("res://audio/bgm.gd").bus(BUS)
 	for i in VOICES:
 		var voice := AudioStreamPlayer.new()
+		voice.bus = BUS
 		add_child(voice)
 		_voices.append(voice)
 

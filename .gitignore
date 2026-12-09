@@ -15,3 +15,6 @@ __pycache__/
 
 # 字体の原本(tools/subset_font.py が取ってくる)
 /tools/font_src/
+
+# 曲(tools/gen_bgm.py が作る。tools/gd.py が export・test・smoke の前に無ければ作る)と、Godot が作るその .import
+/assets/bgm/

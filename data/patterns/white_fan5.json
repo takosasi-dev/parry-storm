@@ -1,0 +1,1 @@
+{ "version": 1, "name": "white_fan5", "bullet": "white", "speed": 360, "count": 5, "spread_deg": 60, "interval_ticks": 110, "aim": "player" }

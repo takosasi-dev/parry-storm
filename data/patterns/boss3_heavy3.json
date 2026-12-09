@@ -1,0 +1,1 @@
+{ "version": 1, "name": "boss3_heavy3", "bullet": "heavy", "speed": 300, "count": 3, "spread_deg": 28, "interval_ticks": 150, "aim": "player" }

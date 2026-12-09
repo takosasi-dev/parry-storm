@@ -1,0 +1,62 @@
+# 曲の再生(FR-25)。assets/bgm/area<N>.wav(tools/gen_bgm.py が作る。git に入れない)を区域ごとに読み、頭から尻までの繰り返しを付けて鳴らす。
+# 鳴らすのは母線 Bgm(音量の設定は main が母線に掛ける)。読めない曲は鳴らさずに続ける(--smoke が 4 曲とも読めて繰り返すかを見る)。
+# 写し元: parry-duel の audio/bgm.gd(コミット 09638dc)。Web の unlock と入れ替えのフェードを外し、1 つのプレイヤーで鳴らす。
+extends Node
+
+const TRACKS: Array = ["area1", "area2", "area3", "area4"]
+const BUS := "Bgm"
+
+var dir := "res://assets/bgm/"
+var streams := {}  # 曲の名前 → AudioStreamWAV(読めた曲だけ)
+var current := ""  # 頼まれている曲。"" は無し(テストと --smoke が読む)
+var player: AudioStreamPlayer
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS  # 一時停止の画面の間も鳴り続ける
+	bus(BUS)
+	player = AudioStreamPlayer.new()
+	player.bus = BUS
+	add_child(player)
+	for track: String in TRACKS:
+		var path := dir + track + ".wav"
+		if not ResourceLoader.exists(path):
+			continue
+		var s := load(path) as AudioStreamWAV
+		if s == null:
+			continue
+		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		s.loop_begin = 0
+		s.loop_end = frames(s)
+		streams[track] = s
+
+
+## 曲の長さ(サンプルの数)。
+static func frames(s: AudioStreamWAV) -> int:
+	return roundi(s.get_length() * s.mix_rate)
+
+
+func play(track: String) -> void:
+	if track == current:
+		return
+	current = track
+	player.stop()
+	if streams.has(track):
+		player.stream = streams[track]
+		player.play()
+
+
+func stop() -> void:
+	current = ""
+	player.stop()
+
+
+## 母線 bus_name が無ければ作って Master へ送る(効果音の Sfx もここで作る)。母線の番号を返す。
+static func bus(bus_name: String) -> int:
+	var i := AudioServer.get_bus_index(bus_name)
+	if i < 0:
+		AudioServer.add_bus()
+		i = AudioServer.get_bus_count() - 1
+		AudioServer.set_bus_name(i, bus_name)
+		AudioServer.set_bus_send(i, "Master")
+	return i

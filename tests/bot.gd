@@ -1,5 +1,5 @@
 # 自動で遊ぶ相手(テストと --smoke が使う。書き出しにも入れる)。world を見て決めた決まりで押し、押した列を record に残す。
-# 普通の区画では弾が輪に入った tick に押し(普通)、perfect の区画では残り tick が PERFECT_TICKS - 2 で押して右へ返す(見切り)。
+# 普通の区画では弾が輪に入った tick に押し(普通)、perfect の区画では右の同じ高さの敵の弾を、残り tick が PERFECT_TICKS - 2 で押して右へ返す(見切り)。
 # 重い弾はいつも残り PERFECT_TICKS - 2 まで待って見切りで返す(D-7)。赤い弾は残り ROLL_AT tick で転がる。区画が済んだら次の区画の立つ所まで歩く。
 # passive なら、体力の減る区画で一度倒れて戻る(respawn)までは弾かず転がらない(被弾・やり直し・評価の確かめ)。bench は §8.2 の「弾 300 発の step の時間」。
 extends RefCounted
@@ -12,8 +12,11 @@ const Rng := preload("res://core/rng.gd")
 
 const STAND := 660.0  # 区画の左端からここまで歩いて立つ(画面がちょうど区画を映す所)
 const ROLL_AT := 10
+const SAME_HEIGHT := 40.0  # 見切りで前へ返す時、撃った敵がこれより近い高さにいる
 
-var perfect_sections := {"1-1": [1]}  # 面の id → 見切りを狙う区画(0 始まり)。1-1 の区画 2
+# 面の id → 見切りを狙う区画(0 始まり)。1-1 の区画 2 と、区域 2〜4 の「砲台が横に並ぶ区画」(前へ見切りで返すとまとめになる。評価 S の s_multi の分)
+var perfect_sections := {"1-1": [1], "2-1": [1], "2-2": [1], "2-3": [1], "2-4": [3], "2-5": [0, 4], "3-1": [3], "3-2": [3], "3-3": [2], "3-4": [4],
+	"3-5": [0, 2], "4-1": [3], "4-2": [4], "4-3": [3], "4-4": [2, 4], "4-5": [2, 4]}
 var passive := false  # true の間は、体力の減る区画で何もしない(play が respawn を見たら false に戻す)
 var record: Array = []
 var kinds := {}  # 見た弾の id → 種類
@@ -46,10 +49,13 @@ func decide(w: World) -> Dictionary:
 			continue
 		if c.distance_to(b["pos"]) > B.PARRY_RADIUS or not free:
 			continue
-		var wait: bool = perfect or b["kind"] == "heavy"
+		# 前へ見切りで返すのは、撃った敵が右の同じ高さにいる弾だけ(左や宙の敵の弾は普通で撃った敵へ返す)
+		var shooter: Dictionary = w.enemy_alive(int(b["shooter"]))
+		var forward: bool = perfect and not shooter.is_empty() and shooter["pos"].x > c.x and absf(shooter["pos"].y - c.y) < SAME_HEIGHT
+		var wait: bool = forward or b["kind"] == "heavy"
 		if not wait or int(r) + w.offset <= B.PERFECT_TICKS - 2:
 			inp["parry"] = true
-			if perfect:
+			if forward:
 				inp["move_x"] = 1  # 前(右)へ返す
 	return inp
 

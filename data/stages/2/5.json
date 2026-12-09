@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "2-5",
+  "kind": "normal",
+  "width": 6400,
+  "solids": [
+    { "x": 0, "y": 640, "w": 6400, "h": 80 },
+    { "x": 1450, "y": 420, "w": 60, "h": 20 },
+    { "x": 5290, "y": 420, "w": 60, "h": 20 }
+  ],
+  "player_start": [160, 640],
+  "sections": [
+    { "x0": 0, "x1": 1280, "enemies": [
+      { "kind": "turret", "pos": [980, 586], "pattern": "white_fan3" },
+      { "kind": "turret", "pos": [1090, 586], "pattern": "white_fan3" },
+      { "kind": "splitter", "pos": [1200, 400], "pattern": "split_fan3" }
+    ] },
+    { "x0": 1280, "x1": 2560, "enemies": [
+      { "kind": "turret", "pos": [1480, 366], "pattern": "white_fast" },
+      { "kind": "orb_mage", "pos": [2230, 580], "pattern": "orb_fan3" },
+      { "kind": "splitter", "pos": [2430, 380], "pattern": "split_single" }
+    ] },
+    { "x0": 2560, "x1": 3840, "enemies": [
+      { "kind": "walker", "pos": [3440, 586], "pattern": "walker_white_red" },
+      { "kind": "shielder", "pos": [3640, 586], "pattern": "shielder_white" },
+      { "kind": "splitter", "pos": [3760, 420], "pattern": "split_fan3" }
+    ] },
+    { "x0": 3840, "x1": 5120, "enemies": [
+      { "kind": "orb_mage", "pos": [4740, 580], "pattern": "orb_single" },
+      { "kind": "orb_mage", "pos": [4990, 580], "pattern": "orb_single" },
+      { "kind": "turret", "pos": [5070, 586], "pattern": "white_fan3" }
+    ] },
+    { "x0": 5120, "x1": 6400, "enemies": [
+      { "kind": "turret", "pos": [6180, 586], "pattern": "white_single_slow" },
+      { "kind": "turret", "pos": [6290, 586], "pattern": "white_single_slow" },
+      { "kind": "turret", "pos": [5320, 366], "pattern": "white_fan3" },
+      { "kind": "splitter", "pos": [6020, 360], "pattern": "split_fan3" },
+      { "kind": "walker", "pos": [6340, 586], "pattern": "walker_white_red" }
+    ] }
+  ],
+  "grade": { "par_seconds": 180, "s_multi": 2 }
+}

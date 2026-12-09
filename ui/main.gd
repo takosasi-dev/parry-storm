@@ -1,6 +1,6 @@
 # 画面の切り替え(§2): タイトル → 区域選択 → 面 → 結果、面の上の一時停止、設定(タイミング合わせ・キーの割り当て)。
 # 土台の画面(screen)の上に、重ねる画面(stack: 一時停止・設定・タイミング合わせ・キー)を積む。積むと下の画面は止めて隠す(一時停止の下の面は見せる)。
-# 保存(save_store)を持ち、設定をすぐ効かせる(音量・揺れ・白い光・判定のずれ・キー)。窓から離れた・パッドが抜けた時は面を自動で止める(FR-20)。--smoke は ui/smoke.gd。
+# 保存(save_store)を持ち、設定をすぐ効かせる(音量・揺れ・白い光・判定のずれ・キー)。曲(audio/bgm.gd)は面の区域の曲を鳴らし、タイトルと区域選択では止める。窓から離れた・パッドが抜けた時は面を自動で止める(FR-20)。--smoke は ui/smoke.gd。
 extends Node2D
 
 const B := preload("res://core/balance.gd")
@@ -19,6 +19,8 @@ const CalibView := preload("res://ui/calib_view.gd")
 const KeysView := preload("res://ui/keys_view.gd")
 const Bot := preload("res://tests/bot.gd")
 const Smoke := preload("res://ui/smoke.gd")
+const Bgm := preload("res://audio/bgm.gd")
+const Sfx := preload("res://audio/sfx.gd")
 
 const SMOKE_SAVE := "user://smoke_save.json"  # --smoke は手元の保存に触らない(毎回消して決まった状態から)
 
@@ -30,10 +32,13 @@ var stack: Array = []  # 重ねた画面(上が後ろ)
 var stage_view: Node2D = null  # 今の面(土台が面の時だけ)
 var stage_at := {}  # 今の面の {area, number}
 var bot_play := false  # 真なら、次に始める面は bot が遊ぶ(--smoke)
+var bgm: Node  # audio/bgm.gd
 
 
 func _ready() -> void:
 	Kit.add_pad_menu_keys()
+	bgm = Bgm.new()
+	add_child(bgm)
 	sheet = Sprites.load_sheet("player")
 	var smoke := "--smoke" in Array(OS.get_cmdline_user_args()) + Array(OS.get_cmdline_args())
 	if smoke and FileAccess.file_exists(SMOKE_SAVE):
@@ -67,6 +72,7 @@ func show_title() -> void:
 	t.note = S.SAVE_BROKEN if save.broken else ""
 	t.chose.connect(_on_title)
 	_set_screen(t)
+	bgm.stop()
 
 
 func _on_title(what: String, _arg: Variant) -> void:
@@ -90,6 +96,7 @@ func show_area(area: int, error: String = "") -> void:
 		else:
 			show_title())
 	_set_screen(a)
+	bgm.stop()
 
 
 ## 面を始める。読めない面(§10・INV-5)は始めず、区域選択へ戻して理由を出す。
@@ -109,6 +116,7 @@ func start_stage(area: int, number: int) -> void:
 	stage_at = {"area": area, "number": number}
 	_set_screen(v)
 	_apply_to_stage()
+	bgm.play("area%d" % area)
 
 
 func _on_stage_finished(info: Dictionary) -> void:
@@ -218,11 +226,13 @@ func open_keys() -> void:
 
 # ---------- 設定を効かせる ----------
 
-## 音量(効果音の Master の母線)と、面があれば揺れ・白い光・判定のずれ。設定を変えるたびに呼ぶ。
+## 音量(効果音は母線 Sfx、曲は母線 Bgm)と、面があれば揺れ・白い光・判定のずれ。設定を変えるたびに呼ぶ。
 func apply_settings() -> void:
-	var v := float(save.settings()["sfx"])
-	AudioServer.set_bus_mute(0, v <= 0.0)
-	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v, 0.001)))
+	for pair: Array in [[Sfx.BUS, "sfx"], [Bgm.BUS, "bgm"]]:
+		var i := Bgm.bus(pair[0])
+		var v := float(save.settings()[pair[1]])
+		AudioServer.set_bus_mute(i, v <= 0.0)
+		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.001)))
 	_apply_to_stage()
 
 

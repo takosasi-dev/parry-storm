@@ -1,0 +1,1 @@
+{ "version": 1, "name": "split_fan3", "bullet": "split", "speed": 240, "count": 3, "spread_deg": 30, "interval_ticks": 200, "aim": "player" }

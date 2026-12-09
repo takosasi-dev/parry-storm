@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "4-6",
+  "kind": "boss",
+  "width": 1280,
+  "solids": [
+    { "x": 0, "y": 640, "w": 1280, "h": 80 }
+  ],
+  "player_start": [160, 640],
+  "sections": [
+    { "x0": 0, "x1": 1280, "enemies": [
+      { "kind": "boss_4", "pos": [900, 320] }
+    ] }
+  ],
+  "grade": { "par_seconds": 150, "s_multi": 0 }
+}

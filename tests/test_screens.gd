@@ -85,7 +85,12 @@ func test_boss_clear_opens_area_2() -> bool:
 		eq(m.screen.first.text, S.RETRY, "ボスの後に次の面は無い")
 	eq(m.save.areas_open(), 2, "保存の区域")
 	m.show_area(1)
-	ok(m.screen.area_buttons[1].disabled and m.screen.area_buttons[1].text == S.area_tab(2, true, false), "区域 2 は開いたが面がまだ無い(準備中)")
+	ok(not m.screen.area_buttons[1].disabled and m.screen.area_buttons[1].text == S.area_tab(2, true, true), "区域 2 の札が押せる")
+	ok(m.screen.area_buttons[2].disabled, "区域 3 はまだ開いていない")
+	m.screen.area_buttons[1].pressed.emit()
+	eq(m.screen.stage_buttons.size(), B.BOSS_STAGE, "区域 2 の面 5 とボス 1")
+	ok(m.screen.stage_buttons[0].has_focus() and m.screen.stage_buttons[0].text.begins_with("2-1"), "2-1 が選ばれている")
+	ok(m.screen.stage_buttons[B.BOSS_STAGE - 1].text.contains(S.BOSS_NAMES["boss_2"]), "ボス 2 の名前")
 	_done(m)
 	return true
 
@@ -164,16 +169,25 @@ func test_settings_apply_now_and_save() -> bool:
 	eq(m.stage_view.fx.flash_on, false, "白い光を切るとすぐ効く")
 	s.offset.value = 3
 	eq(m.stage_view.world.offset, 3, "判定のずれがすぐ効く")
+	var sfx_bus := AudioServer.get_bus_index("Sfx")
+	var bgm_bus := AudioServer.get_bus_index("Bgm")
+	ok(sfx_bus > 0 and bgm_bus > 0 and sfx_bus != bgm_bus, "効果音と曲は別の母線")
 	s.sfx.value = 0.0
-	ok(AudioServer.is_bus_mute(0), "音量 0 で消える")
+	ok(AudioServer.is_bus_mute(sfx_bus) and not AudioServer.is_bus_mute(bgm_bus), "効果音の音量 0 で効果音だけ消える")
 	s.sfx.value = 0.5
-	ok(not AudioServer.is_bus_mute(0) and absf(AudioServer.get_bus_volume_db(0) - linear_to_db(0.5)) < 0.01, "音量 0.5")
+	ok(not AudioServer.is_bus_mute(sfx_bus) and absf(AudioServer.get_bus_volume_db(sfx_bus) - linear_to_db(0.5)) < 0.01, "効果音の音量 0.5")
+	s.bgm.value = 0.0
+	ok(AudioServer.is_bus_mute(bgm_bus) and not AudioServer.is_bus_mute(sfx_bus), "曲の音量 0 で曲だけ消える")
+	s.bgm.value = 0.3
+	ok(not AudioServer.is_bus_mute(bgm_bus) and absf(AudioServer.get_bus_volume_db(bgm_bus) - linear_to_db(0.3)) < 0.01, "曲の音量 0.3")
+	ok(absf(AudioServer.get_bus_volume_db(0)) < 0.01 and not AudioServer.is_bus_mute(0), "Master は触らない")
 	var disk: Dictionary = Save.parse(FileAccess.get_file_as_string(PATH))
-	eq(disk["settings"], {"sfx": 0.5, "shake": "off", "flash": false}, "保存された")
+	eq(disk["settings"], {"sfx": 0.5, "bgm": 0.3, "shake": "off", "flash": false}, "保存された")
 	eq(int(disk["offset_ticks"]), 3, "ずれが保存された")
 	s.chose.emit("back", null)
 	ok(m.top() is Pause and m.top().visible and m.top().first.has_focus(), "設定から一時停止へ戻る")
 	m.save.set_setting("sfx", B.DEFAULT_SFX)
+	m.save.set_setting("bgm", B.DEFAULT_BGM)
 	m.apply_settings()
 	_done(m)
 	return true

@@ -263,27 +263,45 @@ func _draw() -> void:
 	draw_string(Kit.font(), Vector2(B.SCREEN_W - 220.0, 32.0), sec_text, HORIZONTAL_ALIGNMENT_RIGHT, 200.0, 18, Kit.C_DIM)
 
 
-## ボス(嵐の番人、Q-5 の案。絵は Phase 5)。大きな円盤に 4 つの砲口と真ん中の目。打ち合いで返す段の間は外に盾の輪を回し、
+## ボス(Q-5 の案。形だけで、絵は Phase 5)。どれも円い胴と自分を追う目。嵐の番人は 4 つの砲口、霧の渡り鳥は羽ばたく翼、
+## 砂の城塞は床まで届く砦と 2 本の砲身、嵐の目は回る 3 本の腕。打ち合いで返す段の間は外に盾の輪を回し、
 ## 輪の外の点の数で「何段の弾から通るか」を見せる。上に名前と体力の帯。
 func _draw_boss(e: Dictionary, c: Vector2, target: Vector2) -> void:
 	var r := float(e["radius"])
 	var aim := (target - c).normalized()
-	for i in 4:
-		var d := aim.rotated(TAU * i / 4.0 + PI / 4.0)
-		draw_line(c, c + d * r * 1.35, Kit.C_ENEMY_DARK, r * 0.32)
+	var t := float(world.tick)
+	match e["kind"]:
+		"boss_2":
+			for s: float in [-1.0, 1.0]:
+				var flap := sin(t * 0.08) * r * 0.4
+				draw_colored_polygon(PackedVector2Array([c + Vector2(s * r * 0.4, -r * 0.3), c + Vector2(s * r * 2.3, -r * 0.7 + flap),
+					c + Vector2(s * r * 0.6, r * 0.5)]), Kit.C_ENEMY_DARK)
+			draw_line(c, c + aim * r * 1.3, Kit.C_ENEMY_DARK, r * 0.3)
+		"boss_3":
+			draw_rect(Rect2(c.x - r * 1.25, c.y - r * 0.4, r * 2.5, r * 1.4 + 60.0), Kit.C_ENEMY_DARK)
+			for k: float in [-0.22, 0.22]:
+				draw_line(c, c + aim.rotated(k) * r * 1.6, Kit.C_ENEMY_DARK, r * 0.34)
+		"boss_4":
+			for i in 3:
+				var a := t * 0.03 + TAU * i / 3.0
+				draw_arc(c, r * 1.45, a, a + 1.7, 20, Kit.C_ENEMY_DARK, r * 0.28)
+		_:
+			for i in 4:
+				var d := aim.rotated(TAU * i / 4.0 + PI / 4.0)
+				draw_line(c, c + d * r * 1.35, Kit.C_ENEMY_DARK, r * 0.32)
 	draw_circle(c, r, Kit.C_ENEMY)
 	draw_arc(c, r, 0.0, TAU, 48, Kit.C_ENEMY_DARK, 4.0)
 	draw_circle(c, r * 0.42, Kit.C_ENEMY_DARK)
 	draw_circle(c + aim * r * 0.16, r * 0.2, Kit.C_WARN)  # 目は自分を追う
 	var need := int(Kinds.phase_of(e)["rally_below"])
 	if need > 1:
-		var spin := float(world.tick) * 0.02
+		var spin := t * 0.02
 		for k in 3:
 			draw_arc(c, r + 14.0, spin + TAU * k / 3.0, spin + TAU * k / 3.0 + TAU / 5.0, 16, Kit.C_SHIELD, 6.0)
 		for i in need:
 			draw_circle(c + Vector2(-8.0 * (need - 1) + 16.0 * i, r + 30.0), 5.0, Kit.C_WARN)
 	var bar := Rect2(B.SCREEN_W / 2.0 - 300.0, 52.0, 600.0, 12.0)
-	draw_string(Kit.font(), Vector2(bar.position.x, bar.position.y - 8.0), S.BOSS_1, HORIZONTAL_ALIGNMENT_LEFT, 300.0, 18, Kit.C_TEXT)
+	draw_string(Kit.font(), Vector2(bar.position.x, bar.position.y - 8.0), S.BOSS_NAMES[e["kind"]], HORIZONTAL_ALIGNMENT_LEFT, 300.0, 18, Kit.C_TEXT)
 	if need > 1:
 		draw_string(Kit.font(), Vector2(bar.position.x + 300.0, bar.position.y - 8.0), S.boss_rally(need), HORIZONTAL_ALIGNMENT_RIGHT, 300.0, 16, Kit.C_WARN)
 	draw_rect(bar, Kit.C_PANEL)

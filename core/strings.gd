@@ -5,7 +5,7 @@ extends RefCounted
 const TITLE := "ParryStorm"
 const SUBTITLE := "弾を弾き返して、敵をまとめて落とす"
 const STAGE_ERROR := "面を読めない: "
-const BOSS_1 := "嵐の番人"  # ボス 1 の名前(Q-5 の案。仮)
+const BOSS_NAMES := {"boss_1": "嵐の番人", "boss_2": "霧の渡り鳥", "boss_3": "砂の城塞", "boss_4": "嵐の目"}  # ボスの名前(Q-5 の案。仮)。区域 N のボスは boss_N
 const SAVE_BROKEN := "保存を読めなかったので、新しく始めた(読めなかった物は save.broken.json に残した)"
 
 # タイトル
@@ -33,6 +33,7 @@ const PAUSE_PAD := "ゲームパッドが抜けたので止めた"
 
 # 設定
 const SET_SFX := "効果音の音量"
+const SET_BGM := "曲の音量"
 const SET_SHAKE := "画面の揺れ"
 const SET_FLASH := "白い光"
 const SET_OFFSET := "判定のずれ"
@@ -94,7 +95,7 @@ static func hint(k: Dictionary) -> String:
 
 
 static func version(v: String) -> String:
-	return "版 %s(開発の状況: Phase 3)" % v
+	return "版 %s(開発の状況: Phase 4)" % v
 
 
 static func time_text(ticks: int, hz: int) -> String:

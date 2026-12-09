@@ -1,0 +1,1 @@
+{ "version": 1, "name": "boss2_fan3", "bullet": "white", "speed": 320, "count": 3, "spread_deg": 40, "interval_ticks": 90, "aim": "player" }

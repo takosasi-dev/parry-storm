@@ -1,4 +1,4 @@
-# 設定の画面(FR-19・FR-21): 効果音の音量・画面の揺れ(普通・半分・なし)・白い光・判定のずれ(−10〜+10 tick)。
+# 設定の画面(FR-19・FR-21): 効果音の音量・曲の音量・画面の揺れ(普通・半分・なし)・白い光・判定のずれ(−10〜+10 tick)。
 # 変えたらすぐ保存し、changed で main に知らせてすぐ効かせる。タイミング合わせ・キーの割り当ての画面へも入れる(chose)。
 # 音量とずれはつまみ(選んで左右)、揺れは押すたびに替わる札、白い光は入り切り。Esc・B でもどる。
 extends Control
@@ -13,10 +13,12 @@ signal changed
 
 var save: RefCounted  # save/save_store.gd
 var sfx: HSlider
+var bgm: HSlider
 var shake: Button
 var flash: CheckButton
 var offset: HSlider
 var _sfx_label: Label
+var _bgm_label: Label
 var _offset_label: Label
 
 
@@ -34,6 +36,12 @@ func _ready() -> void:
 	_sfx_label = _value_label(grid)
 	sfx.value_changed.connect(func(v: float) -> void:
 		save.set_setting("sfx", snappedf(v, B.SFX_STEP))
+		_refresh_labels()
+		changed.emit())
+	bgm = _slider(grid, S.SET_BGM, 0.0, 1.0, B.SFX_STEP, float(st["bgm"]))
+	_bgm_label = _value_label(grid)
+	bgm.value_changed.connect(func(v: float) -> void:
+		save.set_setting("bgm", snappedf(v, B.SFX_STEP))
 		_refresh_labels()
 		changed.emit())
 	_name(grid, S.SET_SHAKE)
@@ -56,8 +64,8 @@ func _ready() -> void:
 		save.set_offset(int(v))
 		_refresh_labels()
 		changed.emit())
-	Kit.label(self, S.SET_OFFSET_NOTE, Vector2(0, 410), 18, Kit.C_DIM)
-	var box := Kit.menu(self, Vector2(440, 470), 400)
+	Kit.label(self, S.SET_OFFSET_NOTE, Vector2(0, 440), 18, Kit.C_DIM)
+	var box := Kit.menu(self, Vector2(440, 490), 400)
 	Kit.button(box, S.SET_CALIB, func() -> void: chose.emit("calib", null))
 	Kit.button(box, S.SET_KEYS, func() -> void: chose.emit("keys", null))
 	Kit.button(box, S.BACK_BUTTON, func() -> void: chose.emit("back", null))
@@ -107,6 +115,7 @@ func refresh() -> void:
 func _refresh_labels() -> void:
 	var st: Dictionary = save.settings()
 	_sfx_label.text = S.sfx_value(float(st["sfx"]))
+	_bgm_label.text = S.sfx_value(float(st["bgm"]))
 	shake.text = S.SHAKE_NAMES[st["shake"]]
 	flash.text = S.ON if st["flash"] else S.OFF
 	_offset_label.text = S.offset_value(save.offset(), Calib.ticks_to_ms(save.offset()))

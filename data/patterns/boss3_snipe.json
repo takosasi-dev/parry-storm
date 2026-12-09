@@ -1,0 +1,1 @@
+{ "version": 1, "name": "boss3_snipe", "bullet": "white", "speed": 700, "count": 1, "spread_deg": 0, "interval_ticks": 110, "aim": "player" }
