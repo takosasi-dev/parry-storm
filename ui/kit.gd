@@ -13,6 +13,37 @@ const PALETTE := {
 	"shoe": "#262A36",
 	"line": "#141820",
 	"eye": "#141820",
+	"warn": "#F5C542",
+	"e_steel": "#69727F",
+	"e_dark": "#434A55",
+	"e_trim": "#858C97",
+	"e_lens": "#262B33",
+	"e_olive": "#6A705F",
+	"e_bronze": "#6E645A",
+	"e_violet": "#66627A",
+	"e_mauve": "#6F5E66",
+	"e_slate": "#5D6570",
+	"e_shield": "#A9B0BB",
+	"e_khaki": "#61635A",
+	"b1": "#5B6575",
+	"b2": "#686E7A",
+	"b2_wing": "#4B525F",
+	"b3": "#786D5D",
+	"b3_dark": "#564C3F",
+	"b4": "#5C5A6E",
+	"b4_arm": "#45465A",
+	"bg1_sky": "#1C232C",
+	"bg1_far": "#222A33",
+	"bg1_near": "#272F37",
+	"bg2_sky": "#1B2225",
+	"bg2_far": "#232C2E",
+	"bg2_mist": "#2C3537",
+	"bg3_sky": "#2A2520",
+	"bg3_far": "#332C25",
+	"bg3_near": "#3A3229",
+	"bg4_sky": "#1C1A26",
+	"bg4_far": "#25222F",
+	"bg4_near": "#2C2838",
 }
 
 const C_TEXT := Color("E8EDF2")
@@ -30,10 +61,12 @@ const C_WARN := Color("F5C542")  # 撃つ前の予兆・sniper の照準の線
 const C_SHIELD := Color("D9DEE6")  # 盾
 const C_MARK := Color("FFE066")  # 被弾の止めで当たった弾を囲む輪(D-8)
 const C_HP := Color("E5484D")  # 体力
-const C_ENEMY := Color("A7AEBB")  # 形だけの敵(絵は Phase 5)
+const C_ENEMY := Color("A7AEBB")  # 形だけの敵(シートが無い時)
 const C_ENEMY_DARK := Color("5B6474")
 const C_GATE := Color(0.95, 0.7, 0.24, 0.55)  # 先へ進む壁(D-10)
 const C_SOLID := Color("3A4350")
+# 床と足場の上の縁の色(区域ごと。背景より明るく、敵・弾より暗い)
+const C_SOLID_TOP := {"a1": Color("56616E"), "a2": Color("55625F"), "a3": Color("6B5F4E"), "a4": Color("5A5470")}
 const C_BG := Color("161C21")
 
 

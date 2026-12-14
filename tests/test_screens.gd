@@ -193,6 +193,30 @@ func test_settings_apply_now_and_save() -> bool:
 	return true
 
 
+func test_settings_screen_fits() -> bool:
+	# 効果音・曲の 2 行の音量を足しても、設定の画面の項目は 1280×720 に収まり、下の文とボタンに重ならない
+	var m := _main()
+	m.open_settings()
+	var s: Node = m.top()
+	var grid: GridContainer = null
+	var box: VBoxContainer = null
+	var note_y := 0.0
+	for c: Node in s.get_children():
+		if c is GridContainer:
+			grid = c
+		elif c is VBoxContainer:
+			box = c
+		elif c is Label and (c as Label).text == S.SET_OFFSET_NOTE:
+			note_y = (c as Label).position.y
+	ok(grid != null and box != null and note_y > 0.0, "項目・ボタン・ずれの説明がある")
+	var g := grid.get_combined_minimum_size()
+	ok(grid.position.y + g.y <= note_y, "項目の下 %.0f px がずれの説明 %.0f px より上" % [grid.position.y + g.y, note_y])
+	ok(grid.position.x + g.x <= 1280.0, "項目の右 %.0f px が画面の中" % (grid.position.x + g.x))
+	ok(box.position.y + box.get_combined_minimum_size().y <= 720.0, "ボタンの下 %.0f px が画面の中" % (box.position.y + box.get_combined_minimum_size().y))
+	_done(m)
+	return true
+
+
 func test_calib_approve_sets_offset() -> bool:
 	var m := _main()
 	m.open_settings()

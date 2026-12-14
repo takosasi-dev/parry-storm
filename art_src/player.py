@@ -1,4 +1,4 @@
-# 自分(弾き返す人)の形・骨・動き(待機・走る・弾く・跳ぶ・転がる)。render.py が build(kit) を呼ぶ。右(+X)を向く。左向きは Godot の flip_h。
+# 自分(弾き返す人)の形・骨・動き(待機・走る・弾く・跳ぶ・転がる・空振り・被弾)。render.py が build(kit) を呼ぶ。右(+X)を向く。左向きは Godot の flip_h。
 # 部品は丸と角の丸い箱で、骨に親子付けする(重みは使わない)。手前(-Y)の手足は明るく、奥(+Y)は少し暗い。手前の腕が弾く腕(籠手)。
 # 写し元: knock-chain の art_src/player.py(コミット 242bcba)。服・籠手・襟巻きと、殴るの代わりに弾くの動きにした。
 from palette import PALETTE as P
@@ -92,6 +92,22 @@ def build(kit):
             "thigh_n": 115, "shin_n": -140, "thigh_f": 105, "shin_f": -140, "scarf": 20}
     for k in range(9):
         rig.pose(81 + 2 * k, {**tuck, "hips": 45 * k}, offset=(0.12, -0.14))
+    # 空振り(101〜107、Phase 5): 籠手を振り切って前へつんのめり、腕が下がったまま体勢を立て直す(空振りの硬直の間)
+    rig.pose(101, {"spine": 24, "head": -14, "arm_n": 100, "fore_n": 8, "arm_f": -30, "fore_f": 40,
+                   "thigh_n": 45, "shin_n": -30, "thigh_f": -28, "shin_f": -8, "scarf": 25}, offset=(0.12, -0.1))
+    rig.pose(103, {"spine": 30, "head": -6, "arm_n": 60, "fore_n": 10, "arm_f": -20, "fore_f": 30,
+                   "thigh_n": 40, "shin_n": -34, "thigh_f": -24, "shin_f": -10, "scarf": 5}, offset=(0.1, -0.12))
+    rig.pose(105, {"spine": 26, "head": 0, "arm_n": 30, "fore_n": 20, "arm_f": -5, "fore_f": 30,
+                   "thigh_n": 32, "shin_n": -30, "thigh_f": -18, "shin_f": -12, "scarf": -20}, offset=(0.07, -0.1))
+    rig.pose(107, {"spine": 18, "head": -2, "arm_n": 20, "fore_n": 40, "arm_f": 5, "fore_f": 40,
+                   "thigh_n": 24, "shin_n": -26, "thigh_f": -14, "shin_f": -12, "scarf": -40}, offset=(0.04, -0.07))
+    # 被弾(111〜115、Phase 5): 後ろへのけぞり、腕が跳ね上がる。被弾の止めの間は 2 コマ目で止める(画面が選ぶ)
+    rig.pose(111, {"spine": -10, "head": 10, "arm_n": 20, "fore_n": 60, "arm_f": 0, "fore_f": 50,
+                   "thigh_n": 10, "shin_n": -25, "thigh_f": -20, "shin_f": -15, "scarf": -60}, offset=(-0.05, -0.05))
+    rig.pose(113, {"spine": -24, "head": 22, "arm_n": -40, "fore_n": 50, "arm_f": -60, "fore_f": 40,
+                   "thigh_n": 25, "shin_n": -45, "thigh_f": -30, "shin_f": -20, "scarf": 30}, offset=(-0.12, -0.1))
+    rig.pose(115, {"spine": -14, "head": 12, "arm_n": 0, "fore_n": 70, "arm_f": -20, "fore_f": 60,
+                   "thigh_n": 20, "shin_n": -35, "thigh_f": -22, "shin_f": -18, "scarf": 0}, offset=(-0.08, -0.08))
 
     return {
         "size_px": (288, 288),
@@ -103,5 +119,7 @@ def build(kit):
             "parry": {"start": 51, "end": 68, "step": 2, "loop": False, "marks": {"parry": 55}},
             "jump": {"start": 71, "end": 76, "step": 2, "loop": False},
             "roll": {"start": 81, "end": 96, "step": 2, "loop": False},
+            "whiff": {"start": 101, "end": 107, "step": 2, "loop": False},
+            "hurt": {"start": 111, "end": 115, "step": 2, "loop": False},
         },
     }

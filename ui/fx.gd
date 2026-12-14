@@ -9,7 +9,7 @@ const S := preload("res://core/strings.gd")
 var shake_scale := 1.0
 var flash_on := true
 var sparks: Array = []  # {pos, at, perfect}
-var flashes: Array = []  # {pos, radius, at}
+var flashes: Array = []  # {pos, kind, facing, at}
 var popups: Array = []  # {pos, text, at, bullet}
 var _shake_at := -100000
 var _shake_amp := 0.0
@@ -23,7 +23,7 @@ func on_event(e: Dictionary, now: int) -> void:
 		"return_hit":
 			if e["killed"]:
 				_shake(B.SHAKE_KILL, now)
-				flashes.append({"pos": e["pos"], "kind": e["kind"], "at": now})
+				flashes.append({"pos": e["pos"], "kind": e["kind"], "facing": e.get("facing", -1), "at": now})
 		"multi_kill":  # 同じ弾の表示は新しい数で置き換える(大きく出すのは 1 か所)
 			popups = popups.filter(func(p: Dictionary) -> bool: return p["bullet"] != e["bullet"])
 			popups.append({"pos": e["pos"], "text": S.multi(e["count"]), "at": now, "bullet": e["bullet"]})

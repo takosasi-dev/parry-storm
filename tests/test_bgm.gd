@@ -1,5 +1,5 @@
-# 曲(FR-25)のテスト: 区域 1〜4 の WAV(tools/gen_bgm.py が作る)の形と長さ・繰り返しの継ぎ目の振幅が 0 近く・
-# audio/bgm.gd が 4 曲とも読んで頭から尻まで繰り返す・面を始めるとその区域の曲、タイトルと区域選択では止まる。
+# 曲(FR-25)のテスト: メニューの曲と区域 1〜4 の WAV(tools/gen_bgm.py が作る)の形と長さ・繰り返しの継ぎ目の振幅が 0 近く・
+# audio/bgm.gd が 5 曲とも読んで頭から尻まで繰り返す・面を始めるとその区域の曲、タイトル・区域選択・設定ではメニューの曲(移っても頭から鳴り直さない)。
 # 鳴らして聞く確かめはしない(窓なし)。
 extends "res://tests/suite.gd"
 
@@ -9,7 +9,7 @@ const Main := preload("res://ui/main.gd")
 
 const PATH := "user://test_bgm_save.json"
 # tools/gen_bgm.py の曲と同じ {名前: [BPM, 小節の数]}(4/4)。長さはこの拍の数ぴったり
-const SONGS := {"area1": [120, 12], "area2": [92, 8], "area3": [132, 12], "area4": [144, 16]}
+const SONGS := {"title": [96, 8], "area1": [120, 12], "area2": [92, 8], "area3": [132, 12], "area4": [144, 16]}
 const RATE := 44100
 const SEAM_MAX := 0.01  # 頭と尻の 1 サンプルの振幅の上限(最大を 1 として)
 
@@ -66,7 +66,7 @@ func test_wav_shape_length_and_seam() -> bool:
 func test_bgm_loads_and_loops_every_track() -> bool:
 	var g: Node = Bgm.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(g)
-	eq(g.streams.size(), Bgm.TRACKS.size(), "4 曲とも読めた")
+	eq(g.streams.size(), Bgm.TRACKS.size(), "5 曲とも読めた")
 	for track: String in g.streams:
 		var st: AudioStreamWAV = g.streams[track]
 		var w := _read_wav("res://assets/bgm/%s.wav" % track)
@@ -84,7 +84,7 @@ func test_stage_plays_its_area_track() -> bool:
 	var m: Node2D = Main.new()
 	m.save_path = PATH
 	(Engine.get_main_loop() as SceneTree).root.add_child(m)
-	eq(m.bgm.current, "", "タイトルでは鳴らない")
+	eq(m.bgm.current, "title", "タイトルではメニューの曲")
 	for area in range(1, B.AREAS + 1):
 		if FileAccess.file_exists("res://data/stages/%d/1.json" % area):
 			m.start_stage(area, 1)
@@ -93,7 +93,36 @@ func test_stage_plays_its_area_track() -> bool:
 	m.open_pause("")
 	ok(m.bgm.current != "", "一時停止でも止めない")
 	m.show_area(1)
-	eq(m.bgm.current, "", "区域選択では止める")
+	eq(m.bgm.current, "title", "区域選択ではメニューの曲")
+	m.free()
+	if FileAccess.file_exists(PATH):
+		DirAccess.remove_absolute(PATH)
+	return true
+
+
+func test_menu_track_does_not_restart_between_menus() -> bool:
+	# タイトル → 区域選択 → 設定 → 戻る → タイトル と移っても、メニューの曲は 1 回しか頭から鳴らさない。面に入ると区域の曲、
+	# 一時停止から開いた設定では区域の曲のまま、結果の画面も区域の曲、区域選択へ戻るとメニューの曲を頭から
+	if FileAccess.file_exists(PATH):
+		DirAccess.remove_absolute(PATH)
+	var m: Node2D = Main.new()
+	m.save_path = PATH
+	(Engine.get_main_loop() as SceneTree).root.add_child(m)
+	var n0: int = m.bgm.starts
+	eq(m.bgm.current, "title", "タイトル")
+	m.show_area(1)
+	m.open_settings()
+	m.top().chose.emit("back", null)
+	m.show_title()
+	m.show_area(2)
+	eq([m.bgm.current, m.bgm.starts - n0], ["title", 0], "メニューの画面の間では鳴らし直さない")
+	ok(m.bgm.player.stream == m.bgm.streams.get("title"), "メニューの曲を入れた")
+	m.start_stage(1, 1)
+	m.open_pause("")
+	m.top().chose.emit("settings", null)
+	eq([m.bgm.current, m.bgm.starts - n0], ["area1", 1], "面と、一時停止から開いた設定は区域の曲")
+	m.show_area(1)
+	eq([m.bgm.current, m.bgm.starts - n0], ["title", 2], "区域選択へ戻るとメニューの曲")
 	m.free()
 	if FileAccess.file_exists(PATH):
 		DirAccess.remove_absolute(PATH)

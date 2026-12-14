@@ -1,6 +1,6 @@
 # 画面の切り替え(§2): タイトル → 区域選択 → 面 → 結果、面の上の一時停止、設定(タイミング合わせ・キーの割り当て)。
 # 土台の画面(screen)の上に、重ねる画面(stack: 一時停止・設定・タイミング合わせ・キー)を積む。積むと下の画面は止めて隠す(一時停止の下の面は見せる)。
-# 保存(save_store)を持ち、設定をすぐ効かせる(音量・揺れ・白い光・判定のずれ・キー)。曲(audio/bgm.gd)は面の区域の曲を鳴らし、タイトルと区域選択では止める。窓から離れた・パッドが抜けた時は面を自動で止める(FR-20)。--smoke は ui/smoke.gd。
+# 保存(save_store)を持ち、設定をすぐ効かせる(音量・揺れ・白い光・判定のずれ・キー)。曲(audio/bgm.gd)は面と結果では区域の曲、タイトル・区域選択・タイトルから開いた設定ではメニューの曲(移っても頭から鳴り直さない)。窓から離れた・パッドが抜けた時は面を自動で止める(FR-20)。--smoke は ui/smoke.gd。
 extends Node2D
 
 const B := preload("res://core/balance.gd")
@@ -72,7 +72,7 @@ func show_title() -> void:
 	t.note = S.SAVE_BROKEN if save.broken else ""
 	t.chose.connect(_on_title)
 	_set_screen(t)
-	bgm.stop()
+	bgm.play("title")
 
 
 func _on_title(what: String, _arg: Variant) -> void:
@@ -96,7 +96,7 @@ func show_area(area: int, error: String = "") -> void:
 		else:
 			show_title())
 	_set_screen(a)
-	bgm.stop()
+	bgm.play("title")
 
 
 ## 面を始める。読めない面(§10・INV-5)は始めず、区域選択へ戻して理由を出す。

@@ -1,7 +1,7 @@
 # --smoke(§9.11): 窓なしで、画面を本物の入力(ゲームパッドの A・B・十字キーと動作)で通す。
 # タイトル → 区域選択 → 1-1 を bot で遊ぶ → 結果 → 保存される → 次の面 → 一時停止と続ける → 窓から離れて自動で止まる → 区域選択へ →
 # タイトル → 設定(音量・揺れを変えて保存される)→ タイミング合わせ(押しを数える)→ もどる →
-# 区域の解放の鎖(区域 1〜4 の最初の面とボス面を bot で遊び、ボスで次の区域が開いて保存される。区域の札もパッドで選ぶ)・曲が 4 曲とも入っている。
+# 区域の解放の鎖(区域 1〜4 の最初の面とボス面を bot で遊び、ボスで次の区域が開いて保存される。区域の札もパッドで選ぶ)・絵のシート(自分・敵・ボス・背景)が入っている・曲が 5 曲(メニューと区域 1〜4)とも入っている・タイトルと区域選択でメニューの曲が鳴り直さない。
 # その後に core の試験: 区域 1〜4 の全部の面を bot で通す(面ごとの step の時間)・わざと倒れて戻る・弾 300 発の step の時間・タイミング合わせ。全部通れば SMOKE_OK。
 extends Node
 
@@ -75,6 +75,7 @@ func run() -> void:
 	var ok := await _screens()
 	ok = await _unlock_chain() and ok
 	ok = _smoke_bgm() and ok
+	ok = _smoke_art() and ok
 	var play_ok := _smoke_play()
 	var fail_ok := _smoke_fail()
 	var b := Bot.bench(B.BENCH_BULLETS, B.BENCH_STEPS)
@@ -100,13 +101,16 @@ func _screens() -> bool:
 	if not (paths.all(func(p: String) -> bool: return p == Kit.FONT) and kanji):
 		bad.append("font")
 	# タイトル → 区域選択
-	print("SMOKE title focus=%s" % _focus_text())
-	if not (main.screen is Title and _focus_text() == S.START):
+	var starts: int = main.bgm.starts
+	print("SMOKE title focus=%s bgm=%s" % [_focus_text(), main.bgm.current])
+	if not (main.screen is Title and _focus_text() == S.START and main.bgm.current == "title"):
 		bad.append("title")
 	await _pad(JOY_BUTTON_A)
 	if not await _wait(func() -> bool: return main.screen is AreaSelect, 5.0):
 		bad.append("area")
-	print("SMOKE area focus=%s" % _focus_text())
+	print("SMOKE area focus=%s bgm=%s restarted=%d" % [_focus_text(), main.bgm.current, main.bgm.starts - starts])
+	if main.bgm.current != "title" or main.bgm.starts != starts:  # メニューの曲は頭から鳴り直さない
+		bad.append("menu_bgm")
 	# 1-1 を bot で遊ぶ → 結果 → 保存
 	main.bot_play = true
 	await _pad(JOY_BUTTON_A)
@@ -222,7 +226,21 @@ func _unlock_chain() -> bool:
 	return bad.is_empty()
 
 
-## 曲: 書き出した exe の中に 4 曲とも入っていて、頭から尻まで繰り返す(曲は git に入れず書き出しの前に作るので、無音の exe を通さない)。
+## 絵: 書き出した exe の中に、自分・敵 7 種・ボス 4 体・背景のシートが入っていて読める(区域 1〜4 の背景がある)。
+func _smoke_art() -> bool:
+	var art: RefCounted = preload("res://ui/enemy_art.gd").new()
+	var bg := preload("res://ui/sprites.gd").load_sheet("bg")
+	var areas := 0
+	if not bg.is_empty():
+		for a in range(1, B.AREAS + 1):
+			areas += int((bg["frames"] as SpriteFrames).has_animation("a%d" % a))
+	var good: bool = art.sheets.size() == art.KINDS.size() and areas == B.AREAS and not main.sheet.is_empty() \
+		and (main.sheet["frames"] as SpriteFrames).has_animation("hurt")
+	print("SMOKE art enemy_sheets=%d/%d bg_areas=%d player=%s %s" % [art.sheets.size(), art.KINDS.size(), areas, not main.sheet.is_empty(), "ok" if good else "NG"])
+	return good
+
+
+## 曲: 書き出した exe の中に 5 曲とも入っていて、頭から尻まで繰り返す(曲は git に入れず書き出しの前に作るので、無音の exe を通さない)。
 func _smoke_bgm() -> bool:
 	var g: Node = main.bgm
 	var parts: Array = []

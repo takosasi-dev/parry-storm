@@ -60,6 +60,19 @@ func test_bad_values_fall_back_one_by_one() -> bool:
 	return true
 
 
+func test_old_save_without_bgm_fills_default() -> bool:
+	# 0.3.0 の形(settings に曲の音量が無い)の save で起動すると、曲の音量は既定で埋まり、他は残る(Phase 5 決定 1)
+	_clean()
+	_write(JSON.stringify({"version": 1, "areas_open": 2, "offset_ticks": 3, "stages": {"1-1": {"grade": "A", "best_ticks": 9000}},
+		"settings": {"sfx": 0.4, "shake": "half", "flash": false}, "keymap": {"jump": KEY_L}}))
+	var s := Save.new(PATH)
+	ok(not s.broken, "退避しない")
+	eq(s.settings(), {"sfx": 0.4, "bgm": B.DEFAULT_BGM, "shake": "half", "flash": false}, "曲の音量は既定・他は元のまま")
+	eq([s.areas_open(), s.offset(), s.best("1-1"), s.keymap()], [2, 3, {"grade": "A", "best_ticks": 9000}, {"jump": KEY_L}], "記録・ずれ・キーは残る")
+	_clean()
+	return true
+
+
 func test_best_record_rules() -> bool:
 	_clean()
 	var s := Save.new(PATH)

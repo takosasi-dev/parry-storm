@@ -129,6 +129,7 @@ const SHAKE_ORDER := ["full", "half", "off"]  # 設定の画面で押すたび�
 const DEFAULT_SFX := 0.8
 const SFX_STEP := 0.1  # 曲の音量のつまみも同じ刻み
 const DEFAULT_BGM := 0.6  # 曲の音量の既定(Phase 4。仕様書に値は無い)
+const SFX_CEILING_DB := -1.0  # 効果音の母線の上限(Phase 5。弾く・倒した・まとめが同じ時に重なっても割れない)
 
 # 演出(ui)。揺れの大きさは設定の SHAKE_LEVELS を掛け、白い光は設定で切る(共通 §4)
 const SHAKE_PARRY := 4.0  # px
@@ -143,6 +144,14 @@ const BLINK_MS := 80  # 無敵の間の点滅の周期
 const GATE_W := 12.0  # 先へ進む壁の帯の幅(px)
 const HURT_DIM := 0.45  # 被弾の止めの間、画面を暗くする濃さ(INV-6: 揺れ・光の設定に関わらず出す)
 const HURT_MARK_PAD := 14.0  # 当たった弾を囲む輪の、弾の縁からの隙間
+
+# 絵(Phase 5。仕様書に値は無い)。敵の動きの長さと背景の流れ方。当たり・時刻は core のまま(絵は描くだけ)
+const ATTACK_ART_TICKS := 18  # 撃ってからこの tick の間は「撃った」の絵(後ろへ跳ねる・砲口の火)
+const HURT_ART_MS := 200  # 返した弾で傷を受けた(倒れなかった)時の絵の長さ
+const DOWN_ART_MS := 420  # 倒れる絵の長さ。進むほど薄くなる(生きている敵と見違えない)
+const DOWN_ART_ALPHA := 0.85  # 倒れる絵の始めの濃さ
+const BG_PARALLAX := 0.3  # 奥の背景はカメラのこの倍の速さで流れる
+const SOLID_LIP := 4.0  # 床と足場の上の縁の太さ(px)
 
 # タイミング合わせ(FR-18)。弾を CALIB_INTERVAL ごとに CALIB_COUNT 発、右から体へ飛ばす
 const CALIB_COUNT := 8

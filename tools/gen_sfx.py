@@ -1,4 +1,4 @@
-"""効果音 8 個(仮の音)を合成して assets/sfx/<名前>.wav に書く。標準ライブラリだけ・乱数は種を固定(何度回しても同じバイト列)。
+"""効果音 14 個を合成して assets/sfx/<名前>.wav に書く。標準ライブラリだけ・乱数は種を固定(何度回しても同じバイト列)。
 16bit PCM・モノラル・44100 Hz。音ごとに最大振幅を決めて釣り合いを取る。
 写し元: parry-duel の tools/gen_sfx.py(コミット df8197f)。使う音だけを残し、名前をこのゲームの出来事に合わせた
 (perfect = just、multi = counter、kill = shatter、roll = dodge、clear = warn_white)。
@@ -259,10 +259,86 @@ def warn_white():
     return reverb(out, 0.08, size=0.6, damp=0.5, wet=0.15)
 
 
-# (名前, 作り方, 最大振幅 dBFS)。まとめが一番大きく、弾く・見切りは中、空振りと区画が済んだ音は小。
+# ---- Phase 5 で足した音(音の無かった出来事)。上の 8 つは変えない(曲の大きさが parry.wav から決まるため) ----
+
+def clank():
+    # 返した弾が当たったが倒れなかった(体力 2 の敵・ボス)。短く硬い「ガン」: 頭の粒 + 小さな胴 + 鈍い金属(短く消える)
+    out = silence(0.2)
+    mix(out, burst(121, 0.008, 3200, 2000, 1.0, 400), gain=0.5)
+    mix(out, thump(0.09, 210, 120, 40, 2.0), gain=0.6)
+    mix(out, _metal(0.2, 430, [(1.0, 1.0, 26), (1.37, 0.5, 30), (2.71, 0.25, 45)]), gain=0.55)
+    lowpass(out, 5000)
+    return reverb(out, 0.1, size=0.6, damp=0.5, wet=0.12)
+
+
+def guard():
+    # 盾持ち・ボスに返した弾を打ち返された。うつろな盾の「ゴィン」: 低めの金属を 2 本ずらしてうならせ、弾く音より暗く
+    out = silence(0.36)
+    mix(out, burst(131, 0.015, 1500, 800, 0.9, 200, mode=0), gain=0.6)
+    mix(out, _metal(0.36, 290, [(1.0, 1.0, 10), (1.018, 0.8, 10), (2.05, 0.4, 16), (3.9, 0.15, 30)]), gain=0.75)
+    mix(out, thump(0.1, 140, 90, 30, 1.8), gain=0.45)
+    lowpass(out, 4000)
+    return reverb(out, 0.2, size=0.7, damp=0.45, wet=0.18)
+
+
+def rally_up():
+    # 打ち合いで弾の段が上がった。上へ駆ける 3 つの澄んだ音(段ごとに画面が音程を上げる)と短いきらめき
+    out = silence(0.42)
+    for k, (f, at) in enumerate([(660, 0.0), (880, 0.045), (1320, 0.09)]):
+        note = _metal(0.3, f, [(1.0, 1.0, 12), (2.0, 0.35, 18), (3.0, 0.12, 26)])
+        mix(out, note, at=at, gain=0.55 + 0.15 * k)
+    glint = silence(0.25)
+    tone(glint, 0, 0.25, 2640, gain=1.0, decay=14, attack=0.01)
+    mix(out, glint, at=0.09, gain=0.12)
+    lowpass(out, 7000)
+    return reverb(out, 0.25, size=0.72, damp=0.4, wet=0.22)
+
+
+def phase_shift():
+    # ボスが次の段へ移った。低い唸り(下がる胴を長く)+ 下がっていく 2 音の警報 + 崩れの擦れ
+    out = silence(0.9)
+    mix(out, thump(0.8, 90, 45, 3.5, 2.2), gain=0.8)
+    for at, f0, f1 in [(0.05, 520, 470), (0.3, 470, 400)]:
+        horn = silence(0.28)
+        tone(horn, 0, 0.28, f0, f1, gain=1.0, decay=4, attack=0.02)
+        tone(horn, 0, 0.28, f0 * 1.5, f1 * 1.5, gain=0.35, decay=5, attack=0.02)
+        mix(out, drive(norm(horn), 1.6), at=at, gain=0.45)
+    rubble = silence(0.7)
+    hiss(random.Random(141), rubble, 0, 0.7, 1200, 250, 0.8, decay=4, mode=0)
+    mix(out, norm(rubble), at=0.02, gain=0.35)
+    lowpass(out, 5000)
+    return reverb(out, 0.35, size=0.78, damp=0.4, wet=0.24)
+
+
+def respawn():
+    # 区画の入口からやり直す。下から上へ寄せ集まる風と、柔らかい 2 音(ド → ソ)
+    out = silence(0.5)
+    rise = silence(0.4)
+    hiss(random.Random(151), rise, 0, 0.4, 300, 1800, 1.5, swell=1.6)
+    mix(out, norm(rise), gain=0.5)
+    for at, f in [(0.18, 523), (0.3, 784)]:
+        tone(out, at, 0.2, f, gain=0.35, decay=10, attack=0.01)
+    lowpass(out, 5000)
+    return reverb(out, 0.25, size=0.7, damp=0.45, wet=0.2)
+
+
+def fanfare():
+    # 面が済んだ(区画が済んだ音 clear より大きく長い)。ニ長調の分散和音 D-F#-A-D を撥ねて、最後の音に鐘を重ねる
+    out = silence(1.1)
+    for k, (at, f) in enumerate([(0.0, 587), (0.09, 740), (0.18, 880), (0.3, 1175)]):
+        note = _metal(0.8 if k == 3 else 0.35, f, [(1.0, 1.0, 5 if k == 3 else 10), (2.0, 0.4, 9), (3.0, 0.15, 14)])
+        mix(out, note, at=at, gain=0.5 if k < 3 else 0.7)
+    mix(out, thump(0.2, 150, 75, 18, 1.8), at=0.3, gain=0.4)
+    lowpass(out, 7000)
+    return reverb(out, 0.4, size=0.76, damp=0.4, wet=0.25)
+
+
+# (名前, 作り方, 最大振幅 dBFS)。まとめが一番大きく、弾く・見切りは中、空振りと区画が済んだ音は小。どれも −1 dBFS 以下(tests/test_sfx.gd)。
 SOUNDS = [
     ("parry", parry, -3.5), ("perfect", just, -2.5), ("whiff", whiff, -10), ("roll", dodge, -9),
     ("hurt", hurt, -2), ("kill", shatter, -1.5), ("multi", counter, -1), ("clear", warn_white, -12),
+    ("hit", clank, -6), ("shield", guard, -5), ("rally", rally_up, -5), ("boss_phase", phase_shift, -3),
+    ("respawn", respawn, -9), ("stage_clear", fanfare, -4),
 ]
 
 

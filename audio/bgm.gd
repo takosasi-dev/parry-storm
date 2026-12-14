@@ -1,14 +1,15 @@
-# 曲の再生(FR-25)。assets/bgm/area<N>.wav(tools/gen_bgm.py が作る。git に入れない)を区域ごとに読み、頭から尻までの繰り返しを付けて鳴らす。
-# 鳴らすのは母線 Bgm(音量の設定は main が母線に掛ける)。読めない曲は鳴らさずに続ける(--smoke が 4 曲とも読めて繰り返すかを見る)。
-# 写し元: parry-duel の audio/bgm.gd(コミット 09638dc)。Web の unlock と入れ替えのフェードを外し、1 つのプレイヤーで鳴らす。
+# 曲の再生(FR-25)。assets/bgm/<名前>.wav(tools/gen_bgm.py が作る。git に入れない。title はメニュー、area<N> は区域)を読み、頭から尻までの繰り返しを付けて鳴らす。
+# 鳴らすのは母線 Bgm(音量の設定は main が母線に掛ける)。読めない曲は鳴らさずに続ける(--smoke が 5 曲とも読めて繰り返すかを見る)。
+# 同じ曲を頼まれた時は鳴らし直さない(メニューの画面を移っても頭に戻らない)。写し元: parry-duel の audio/bgm.gd(コミット 09638dc)。
 extends Node
 
-const TRACKS: Array = ["area1", "area2", "area3", "area4"]
+const TRACKS: Array = ["title", "area1", "area2", "area3", "area4"]
 const BUS := "Bgm"
 
 var dir := "res://assets/bgm/"
 var streams := {}  # 曲の名前 → AudioStreamWAV(読めた曲だけ)
 var current := ""  # 頼まれている曲。"" は無し(テストと --smoke が読む)
+var starts := 0  # 曲を頭から鳴らし始めた回数(同じ曲で鳴らし直さないことをテストが見る)
 var player: AudioStreamPlayer
 
 
@@ -40,6 +41,7 @@ func play(track: String) -> void:
 	if track == current:
 		return
 	current = track
+	starts += 1
 	player.stop()
 	if streams.has(track):
 		player.stream = streams[track]

@@ -1,6 +1,6 @@
 """Godot と Blender を窓なしで回す入口(取り込み・テスト・書き出し・exe の smoke・絵の描き出し)。
 Godot の場所は環境変数 GODOT、Blender は BLENDER(無ければ PATH の godot / blender)。user:// は build/appdata に分ける。
-import・test・export・smoke の前に、曲(assets/bgm/area<N>.wav、git に入れない)が無ければ tools/gen_bgm.py で作る。
+import・test・export・smoke の前に、曲(assets/bgm/title.wav・area<N>.wav、git に入れない)が無ければ tools/gen_bgm.py で作る。
 写し元: knock-chain の tools/gd.py(コミット 242bcba)。
 
     python tools/gd.py import
@@ -58,7 +58,7 @@ def godot(args: list[str], timeout: int = 600, need: bytes = b"") -> int:
 
 def ensure_bgm() -> int:
     """曲の WAV(git に入れない)が 1 つでも無ければ tools/gen_bgm.py で作り、Godot に取り込ませる。"""
-    if all((ROOT / "assets" / "bgm" / f"area{i}.wav").exists() for i in range(1, 5)):
+    if all((ROOT / "assets" / "bgm" / f"{n}.wav").exists() for n in ("title", "area1", "area2", "area3", "area4")):
         return 0
     print("曲を作る(tools/gen_bgm.py)")
     code = _run([sys.executable, str(ROOT / "tools" / "gen_bgm.py")], 900)

@@ -1,7 +1,7 @@
-"""区域 1〜4 の曲(BGM、仕様書 FR-25・Q-7)を合成して assets/bgm/area<N>.wav に書く。標準ライブラリだけ・乱数は種を固定(何度回しても同じバイト列)。
+"""タイトルとメニューの曲と区域 1〜4 の曲(BGM、仕様書 FR-25・Q-7)を合成して assets/bgm/<名前>.wav に書く。標準ライブラリだけ・乱数は種を固定(何度回しても同じバイト列)。
 1 周ぴったりに音を置いて尾は頭へ回し、響きと EQ は 2 周つないで掛けて後ろの 1 周を取る。頭と尻は 5 ms で 0 へ寄せる(繰り返しの継ぎ目が切れない)。
 曲の WAV は git に入れない(tools/gd.py が export・test・smoke の前に無ければ作る)。写し元: parry-duel の tools/gen_bgm.py(コミット 9fe2749)。
-    python tools/gen_bgm.py            4 曲を書く(4 つを並べて合成する)
+    python tools/gen_bgm.py            5 曲を書く(並べて合成する)
     python tools/gen_bgm.py --check    作り直して、置いてある WAV とバイト列が同じかを見る
 """
 
@@ -376,7 +376,31 @@ def area4():
                 melody, trem=trem, wet=0.32, top=5500)
 
 
-TRACKS = {"area1": area1, "area2": area2, "area3": area3, "area4": area4}
+def title():
+    """タイトルとメニュー(Phase 5)。96 BPM・8 小節(20 秒)・ニ長調(ロ短調・ホ短調を通る)。太鼓は 1 小節に 2 つだけ、
+    撥弦の 3 連の分散和音の上に長い弦の歌。区域 1 の曲(ニ短調)と同じ主音で、面に入ると同じ空の下で嵐が来る形にする。"""
+    d, bm, g, a, em = [50, 54, 57], [50, 54, 59], [50, 55, 59], [49, 52, 57], [52, 55, 59]
+    chords = [d, a, bm, g, d, em, g, a]
+    arp = [62, 66, 69, 74, 69, 66]
+    plucks = []
+    for bar, ch in enumerate(chords):
+        shift = ch[1] - 54
+        for k, m in enumerate(arp):
+            plucks.append((bar * 4 + k * 2 / 3, 2 / 3, m + shift))
+    out = song(505, 96, chords, {0: 0.55, 10: 0.35}, {8: 0.45}, 0.0, {0: (0.6, 0)}, plucks, mel_pluck=True,
+               pad_gain=0.22, wet=0.6, top=4600)
+    # 歌は長い弦(song() の歌は撥弦か弦のどちらか 1 つなので、別に作って重ねる。尾は頭へ回す)
+    melody = [(0, 3, 74), (3, 1, 73), (4, 4, 69), (8, 2, 71), (10, 1, 73), (11, 1, 74), (12, 4, 66),
+              (16, 3, 74), (19, 1, 76), (20, 2, 78), (22, 2, 76), (24, 3, 74), (27, 1, 71), (28, 4, 73)]
+    beat = 60 / 96
+    lead = [0.0] * len(out)
+    for at, length, m in melody:
+        for octave, gain in ((0, 0.3), (-12, 0.12)):
+            put(lead, bowed(STRINGS, m + octave, length * beat, 0.12, 0.4), int(at * beat * RATE), gain)
+    return [o + v for o, v in zip(out, master(lead, 0.82, 0.4, 0.6, 4600, [0.0] * len(lead)))]
+
+
+TRACKS = {"title": title, "area1": area1, "area2": area2, "area3": area3, "area4": area4}
 
 
 # ---- 大きさ・書き出し --------------------------------------------------------------------------------
