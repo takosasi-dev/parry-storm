@@ -13,7 +13,7 @@ const PALETTE := {
 	"shoe": "#262A36",
 	"line": "#141820",
 	"eye": "#141820",
-	"warn": "#F5C542",
+	"warn": "#FFDF00",
 	"e_steel": "#69727F",
 	"e_dark": "#434A55",
 	"e_trim": "#858C97",
@@ -57,7 +57,7 @@ const C_RED_BULLET := Color("E5484D")  # 赤い弾(D-6: とげ)。弾けない
 const C_HEAVY_BULLET := Color("8E7CF0")  # 重い弾(D-6: 二重の輪)
 const C_SPLIT_BULLET := Color("7CD992")  # 分かれる弾(D-6: 三つ葉)
 const C_ORB_BULLET := Color("F0A35E")  # 大玉(D-6: 大きい丸に縞)
-const C_WARN := Color("F5C542")  # 撃つ前の予兆・sniper の照準の線
+const C_WARN := Color("FFDF00")  # 撃つ前の予兆・sniper の照準の線・注意の字・打ち合いの点と弾の段の輪。弾 6 色から離す(0.5.1、tests/test_art.gd)
 const C_SHIELD := Color("D9DEE6")  # 盾
 const C_MARK := Color("FFE066")  # 被弾の止めで当たった弾を囲む輪(D-8)
 const C_HP := Color("E5484D")  # 体力

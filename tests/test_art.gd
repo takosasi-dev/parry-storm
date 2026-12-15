@@ -172,9 +172,51 @@ func test_enemy_colors_stay_off_bullet_colors() -> bool:
 		ok(st["v"] < 0.5 and st["s"] < 0.3, "%s: 平均の明るさ %.2f・彩度 %.2f(弾より暗く淡く)" % [name, st["v"], st["s"]])
 		var wu := _stats(name, ["windup"])
 		ok(wu.get("near_warn", 0.0) > 0.003, "%s: 予兆のコマの予兆の黄 %.2f%%" % [name, wu.get("near_warn", 0.0) * 100.0])
+		# 予兆と撃った直後のコマでも、光る所が弾の色に見えない(0.5.0 は予兆の黄の影の段が大玉の橙に近く、光る所の 2〜17% が弾の色だった。
+		# 0.5.1 で残るのは黄と灰の縁が混ざった 1 画素の縁だけで、砲台の 0.29% が一番多い)
+		var lit := _stats(name, ["windup", "attack", "gun_warn", "gun_fire"])
+		ok(lit.get("near_bullet", 1.0) < 0.005, "%s: 予兆と撃った直後のコマに弾の色に近い画素 %.2f%%" % [name, lit.get("near_bullet", 1.0) * 100.0])
 		if not bg.is_empty():
 			ok(bg["v"] < st["v"], "%s より背景が暗い(背景 %.2f・敵 %.2f)" % [name, bg["v"], st["v"]])
 	ok(not bg.is_empty() and bg["near_bullet"] < 0.001 and bg["v"] < 0.3, "背景は暗く、弾の色が無い %s" % [bg])
+	return true
+
+
+## 2 型(D)・1 型(P)の見え方(Machado ほか 2009、強さ 1.0。線形の RGB に掛ける)
+const DEUTAN := [Vector3(0.367322, 0.860646, -0.227968), Vector3(0.280085, 0.672501, 0.047413), Vector3(-0.011820, 0.042940, 0.968881)]
+const PROTAN := [Vector3(0.152286, 1.052583, -0.204868), Vector3(0.114503, 0.786281, 0.099216), Vector3(-0.003882, -0.048116, 1.051998)]
+
+
+static func _cvd(c: Color, m: Array) -> Color:
+	var l := c.srgb_to_linear()
+	var v := Vector3(l.r, l.g, l.b)
+	var o := Color(clampf(m[0].dot(v), 0.0, 1.0), clampf(m[1].dot(v), 0.0, 1.0), clampf(m[2].dot(v), 0.0, 1.0))
+	return o.linear_to_srgb()
+
+
+static func _lum(c: Color) -> float:
+	return c.srgb_to_linear().get_luminance()
+
+
+## 絵の影の段(tools/art/render.py の toon: 線形の色に 1.0・0.8・0.58 を掛ける)
+static func _shade(c: Color, k: float) -> Color:
+	var l := c.srgb_to_linear()
+	return Color(l.r * k, l.g * k, l.b * k).linear_to_srgb()
+
+
+func test_warn_color_apart_from_bullets() -> bool:
+	# 予兆の黄は弾 6 色のどれとも紛らわしくない: RGB・明るさ(相対輝度)・1 型・2 型の見え方・絵の影の段のどれでも離れている。
+	# 0.5.0 の F5C542 は大玉の橙と RGB 0.17・2 型 0.16・影の段 0.17、分かれる弾と明るさ 0.04 しか離れていなかった
+	eq(Kit.C_WARN, Kit.color("warn"), "C_WARN と PALETTE の warn は同じ色")
+	var w := Kit.C_WARN
+	for b: Color in BULLETS:
+		var tag := "#%s" % b.to_html(false)
+		ok(_dist(w, b) >= 0.4, "%s と RGB %.3f" % [tag, _dist(w, b)])
+		ok(absf(_lum(w) - _lum(b)) >= 0.15, "%s と明るさ %.3f" % [tag, absf(_lum(w) - _lum(b))])
+		ok(_dist(_cvd(w, PROTAN), _cvd(b, PROTAN)) >= 0.4, "%s と 1 型 %.3f" % [tag, _dist(_cvd(w, PROTAN), _cvd(b, PROTAN))])
+		ok(_dist(_cvd(w, DEUTAN), _cvd(b, DEUTAN)) >= 0.3, "%s と 2 型 %.3f" % [tag, _dist(_cvd(w, DEUTAN), _cvd(b, DEUTAN))])
+		for k: float in [1.0, 0.8, 0.58]:
+			ok(_dist(_shade(w, k), b) >= 0.35, "%s と影の段 x%.2f %.3f" % [tag, k, _dist(_shade(w, k), b)])
 	return true
 
 
