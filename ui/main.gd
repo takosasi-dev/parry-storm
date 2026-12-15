@@ -264,7 +264,8 @@ func apply_keys() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		open_pause(S.PAUSE_FOCUS)
+		# 本物の窓では propagate_notification の中で届き、その間は add_child が失敗する(一時停止が木に入らず固まった)。後で開く
+		open_pause.call_deferred(S.PAUSE_FOCUS)
 
 
 func _on_joy(_device: int, connected: bool) -> void:

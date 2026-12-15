@@ -18,9 +18,8 @@ from gen_sfx import RATE, TAU, burst, hiss, lowpass, mix, norm, reverb, silence,
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "assets" / "bgm"
-SFX = ROOT / "assets" / "sfx"
-PEAK_MAX_DB = -10.0  # 曲の最大振幅の上限(dBFS)
-BELOW_PARRY_LU = 16.0  # 弾いた音(parry)の瞬間の大きさより、これだけ小さく。聞こえ方でおよそ 1/3
+TARGET_RMS_DB = -18.0  # 曲の RMS(dBFS)。0.5.2 で兄弟のゲームの曲(−17〜−19)に揃えた。0.5.1 までは「弾いた音より 16 LU 小さく」で RMS −37 と小さすぎた
+PEAK_MAX_DB = -1.0  # 曲の最大振幅の上限(dBFS)。効果音と重なった和は Master の上限(core/balance.gd の MASTER_CEILING_DB)で止める
 SEAM_FADE = 0.005  # 頭と尻を 0 へ寄せる秒(継ぎ目の振幅を 0 近くにする。tests/test_bgm.gd が見る)
 SIZE = 4096  # 波形表の長さ
 
@@ -405,31 +404,10 @@ TRACKS = {"title": title, "area1": area1, "area2": area2, "area3": area3, "area4
 
 # ---- 大きさ・書き出し --------------------------------------------------------------------------------
 
-def loudness(buf, window=None):
-    """K 特性に近い重みの大きさ(LUFS 相当)。window 秒を渡すと、その窓の中で一番大きい所。"""
-    k = filt(filt(buf, "shelf", 1500, 0.7071, 4.0), "hp", 38, 0.5)
-    if window is None:
-        ms = sum(s * s for s in k) / len(k)
-    else:
-        w = int(window * RATE)
-        k = [0.0] * w + k + [0.0] * w
-        acc = [0.0]
-        for s in k:
-            acc.append(acc[-1] + s * s)
-        ms = max(acc[i + w] - acc[i] for i in range(0, len(k) - w, 441)) / w
-    return -0.691 + 10 * math.log10(max(ms, 1e-20))
-
-
-def target_lufs():
-    with wave.open(str(SFX / "parry.wav"), "rb") as w:
-        parry = [s / 32768 for s in array.array("h", w.readframes(w.getnframes()))]
-    return loudness(parry, 0.4) - BELOW_PARRY_LU
-
-
 def render(name):
     """1 曲を作って WAV のバイト列にする(16bit・モノラル・RATE)。"""
     loop = TRACKS[name]()
-    gain = min(10 ** ((target_lufs() - loudness(loop)) / 20), 10 ** (PEAK_MAX_DB / 20) / max(abs(s) for s in loop))
+    gain = min(10 ** (TARGET_RMS_DB / 20) / rms(loop), 10 ** (PEAK_MAX_DB / 20) / max(abs(s) for s in loop))
     n = len(loop)
     f = int(SEAM_FADE * RATE)
     pcm = array.array("h", (max(-32767, min(32767, round(s * gain * 32767 * min(1.0, i / f, (n - 1 - i) / f))))

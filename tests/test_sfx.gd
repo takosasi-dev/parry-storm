@@ -82,7 +82,13 @@ func test_sfx_bus_has_one_limiter() -> bool:
 	eq(limiters.size(), 1, "母線 Sfx に上限が 1 つ")
 	if limiters.size() == 1:
 		ok((limiters[0] as AudioEffectHardLimiter).ceiling_db <= -1.0, "上限は −1 dBFS 以下")
-	ok(AudioServer.get_bus_effect_count(0) == 0, "Master には何も足さない")
+	var master: Array = []
+	for k in AudioServer.get_bus_effect_count(0):
+		if AudioServer.get_bus_effect(0, k) is AudioEffectHardLimiter:
+			master.append(AudioServer.get_bus_effect(0, k))
+	eq(master.size(), 1, "Master に上限が 1 つ(曲と効果音の和が 0 dBFS を超えない。0.5.2 で曲を上げた)")
+	if master.size() == 1:
+		ok((master[0] as AudioEffectHardLimiter).ceiling_db < 0.0, "Master の上限は 0 dBFS 未満")
 	a.free()
 	b.free()
 	return true

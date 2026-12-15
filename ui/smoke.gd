@@ -129,9 +129,9 @@ func _screens() -> bool:
 	var paused: bool = main.top() is Pause
 	await _pad(JOY_BUTTON_B)
 	var resumed: bool = main.stack.is_empty() and main.stage_view.process_mode == Node.PROCESS_MODE_INHERIT
-	main._notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	main.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_OUT)  # 本物の窓と同じ届き方(_notification を直に呼ぶと見逃す)
 	await _frames(2)
-	var auto: bool = main.top() is Pause and main.top().reason == S.PAUSE_FOCUS
+	var auto: bool = main.top() is Pause and main.top().reason == S.PAUSE_FOCUS and main.top().is_inside_tree()
 	for i in 3:
 		await _pad(JOY_BUTTON_DPAD_DOWN)
 	var to_area_focus := _focus_text()

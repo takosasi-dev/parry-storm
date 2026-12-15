@@ -88,12 +88,22 @@ static func color(key: String) -> Color:
 static var _theme: Theme = null
 
 
-## 画面(メニュー)の Theme: 同梱の字体と、読める大きさの既定の字の大きさ。
+const BUTTON_PAD := 12.0  # ボタンの字と枠の間(左寄せの字が選んだ印の枠に掛かっていた。960x540 の窓で「左」の左が切れた、0.5.2)
+
+
+## 画面(メニュー)の Theme: 同梱の字体と、読める大きさの既定の字の大きさ。ボタンの字の左右に BUTTON_PAD の隙間。
 static func theme() -> Theme:
 	if _theme == null:
 		_theme = Theme.new()
 		_theme.default_font = font()
 		_theme.default_font_size = 26
+		for state: String in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
+			var sb := ThemeDB.get_default_theme().get_stylebox(state, "Button").duplicate() as StyleBox
+			sb.content_margin_left = BUTTON_PAD
+			sb.content_margin_right = BUTTON_PAD
+			_theme.set_stylebox(state, "Button", sb)
+			# CheckButton は Button の型を継ぐので、そのままだと上の枠を拾って見た目が変わる。既定の物のままにする
+			_theme.set_stylebox(state, "CheckButton", ThemeDB.get_default_theme().get_stylebox(state, "CheckButton"))
 	return _theme
 
 

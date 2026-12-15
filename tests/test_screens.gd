@@ -114,8 +114,11 @@ func test_pause_manual_focus_out_and_pad_out() -> bool:
 	ok(m.top().first.has_focus(), "続けるが選ばれている")
 	m.top().chose.emit("resume", null)
 	ok(m.stack.is_empty() and m.stage_view.process_mode == Node.PROCESS_MODE_INHERIT, "続ける")
-	m._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
-	ok(m.top() is Pause and m.top().reason == S.PAUSE_FOCUS, "窓から離れると止まる")
+	# 本物の窓と同じく propagate_notification の中で届ける(その間は add_child が失敗する)。開くのは後(call_deferred)
+	m.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	ok(m.stack.all(func(n: Node) -> bool: return n.is_inside_tree()), "知らせの中で、木に入らない一時停止を積まない(固まる)")
+	m.open_pause(S.PAUSE_FOCUS)  # 後で呼ばれる分。窓なしのテストはフレームを回さないので手で(smoke はフレームを回して見る)
+	ok(m.top() is Pause and m.top().reason == S.PAUSE_FOCUS and m.top().is_inside_tree(), "窓から離れると止まる")
 	m._on_joy(0, false)
 	eq(m.stack.size(), 1, "止まっている時に重ねない")
 	m.top().chose.emit("resume", null)
@@ -124,8 +127,30 @@ func test_pause_manual_focus_out_and_pad_out() -> bool:
 	m.top().chose.emit("retry", null)
 	ok(m.screen is StageView and m.stack.is_empty() and m.stage_view.world.tick == 0, "最初からやり直す")
 	m.show_title()
-	m._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	m.open_pause(S.PAUSE_FOCUS)
 	ok(m.stack.is_empty(), "面の外では止めない")
+	_done(m)
+	return true
+
+
+## 左寄せのボタン(キーの割り当て・区域選択の面)の字が、選んだ印の枠に掛からない(960x540 の窓で「左」の左が切れていた)。
+func test_button_text_has_side_padding() -> bool:
+	for state: String in ["normal", "focus", "hover"]:
+		var sb := Kit.theme().get_stylebox(state, "Button")
+		ok(sb != null and sb.content_margin_left >= 10.0 and sb.content_margin_right >= 10.0, "ボタンの字の左右の隙間 " + state)
+	return true
+
+
+## タイトルの下の版と開発の状況が、project の版と README の一番上の「開発の状況」と同じ(0.5.1 まで Phase 4 のまま残っていた)。
+func test_title_version_and_status_match_readme() -> bool:
+	var m := _main()
+	var line := ""
+	for c: Node in m.screen.get_children():
+		if c is Label and (c as Label).text.begins_with("版 "):
+			line = (c as Label).text
+	eq(line, S.version(str(ProjectSettings.get_setting("application/config/version"))), "タイトルの版の行")
+	ok(line.contains(str(ProjectSettings.get_setting("application/config/version"))), "project の版: " + line)
+	ok(FileAccess.get_file_as_string("res://README.md").contains("開発の状況: " + S.DEV_STATUS), "README の開発の状況と同じ: " + S.DEV_STATUS)
 	_done(m)
 	return true
 

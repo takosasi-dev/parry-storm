@@ -255,7 +255,7 @@ func _place_actor(now: int) -> void:
 		_play(want)
 	@warning_ignore("integer_division")
 	var blink := p.invuln > 0 and world.freeze_left == 0 and (now / B.BLINK_MS) % 2 == 0
-	_actor.modulate = Color(1, 1, 1, 0.35 if blink else 1.0)
+	_actor.modulate = Color(1, 1, 1, B.BLINK_ALPHA if blink else 1.0)
 	if p.whiff_left > 0:
 		_actor.modulate = Color(0.6, 0.6, 0.65, _actor.modulate.a)
 
@@ -326,9 +326,10 @@ func _draw() -> void:
 			if not art.draw(self, e, e["pos"] + cam, target, world.tick, _hurt_t(e, now)):
 				_draw_enemy(self, e["kind"], e["pos"] + cam, float(e["radius"]), int(e["facing"]), target, Kit.C_ENEMY)
 			_draw_telegraph(e, e["pos"] + cam, target)
-			if B.ENEMY_HP[e["kind"]] > 1:  # 体力 2 の敵は残りを点で
+			if B.ENEMY_HP[e["kind"]] > 1:  # 体力 2 の敵は残りを灰色の四角で(0.5.1 までの白い丸は白い弾に似ていた、窓で見た)
 				for i in int(e["hp"]):
-					draw_circle(e["pos"] + cam + Vector2(-8.0 + 16.0 * i, -float(e["radius"]) - 14.0), 4.0, Kit.C_TEXT)
+					var c: Vector2 = e["pos"] + cam + Vector2(-8.0 + 16.0 * i, -float(e["radius"]) - 14.0)
+					draw_rect(Rect2(c - Vector2(3.5, 3.5), Vector2(7.0, 7.0)), Kit.C_DIM)
 	# 体力と区画
 	for i in B.PLAYER_HP:
 		var c := Vector2(28.0 + 26.0 * i, 24.0)

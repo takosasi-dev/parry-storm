@@ -94,8 +94,11 @@ static func hint(k: Dictionary) -> String:
 		k["parry"], k["aim_up"], k["aim_down"], k["move_left"], k["move_right"], k["roll"], k["pause"]]
 
 
+const DEV_STATUS := "Phase 5 前半"  # README の一番上の「開発の状況: 」と揃える(tests/test_screens.gd が見る)
+
+
 static func version(v: String) -> String:
-	return "版 %s(開発の状況: Phase 4)" % v
+	return "版 %s(開発の状況: %s)" % [v, DEV_STATUS]
 
 
 static func time_text(ticks: int, hz: int) -> String:

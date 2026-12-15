@@ -129,6 +129,7 @@ const SHAKE_ORDER := ["full", "half", "off"]  # 設定の画面で押すたび�
 const DEFAULT_SFX := 0.8
 const SFX_STEP := 0.1  # 曲の音量のつまみも同じ刻み
 const DEFAULT_BGM := 0.6  # 曲の音量の既定(Phase 4。仕様書に値は無い)
+const MASTER_CEILING_DB := -0.3  # 全部の音の和の上限(0.5.2。曲を上げたので、効果音と曲の山が重なっても 0 dBFS を超えない)
 const SFX_CEILING_DB := -1.0  # 効果音の母線の上限(Phase 5。弾く・倒した・まとめが同じ時に重なっても割れない)
 
 # 演出(ui)。揺れの大きさは設定の SHAKE_LEVELS を掛け、白い光は設定で切る(共通 §4)
@@ -140,7 +141,8 @@ const SHAKE_MS := 180
 const FLASH_MS := 70  # 倒した敵を白く塗って重ねる長さ
 const POPUP_MS := 900  # まとめの数の表示
 const SPARK_MS := 220  # 弾いた所の輪
-const BLINK_MS := 80  # 無敵の間の点滅の周期
+const BLINK_MS := 250  # 無敵の間の点滅の半周期(暗い・明るいを 1 つずつ)。0.5.1 までは 80(1 秒に約 6 回)。光に弱い人向けに 1 秒に 3 回を超えない(窓で見た、0.5.2)
+const BLINK_ALPHA := 0.55  # 点滅の暗い側の濃さ(0.5.1 までは 0.35。弱くした)
 const GATE_W := 12.0  # 先へ進む壁の帯の幅(px)
 const HURT_DIM := 0.45  # 被弾の止めの間、画面を暗くする濃さ(INV-6: 揺れ・光の設定に関わらず出す)
 const HURT_MARK_PAD := 14.0  # 当たった弾を囲む輪の、弾の縁からの隙間

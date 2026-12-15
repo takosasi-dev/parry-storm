@@ -18,6 +18,13 @@ func _root() -> Window:
 	return (Engine.get_main_loop() as SceneTree).root
 
 
+## 無敵の点滅は 1 秒に 3 回より少なく、暗い側も半分より濃い(光に弱い人向け。0.5.1 までは約 6 回・0.35)。
+func test_invuln_blink_is_slow_and_soft() -> bool:
+	ok(1000.0 / (2.0 * B.BLINK_MS) < 3.0, "1 秒の点滅の回数 %.2f" % (1000.0 / (2.0 * B.BLINK_MS)))
+	ok(B.BLINK_ALPHA >= 0.5, "暗い側の濃さ %.2f" % B.BLINK_ALPHA)
+	return true
+
+
 func test_shake_zero_never_moves_camera() -> bool:
 	var fx := Fx.new()
 	fx.shake_scale = 0.0

@@ -26,6 +26,13 @@ func test_every_string_char_is_in_font() -> bool:
 	return true
 
 
+func test_font_is_regular_weight() -> bool:
+	# 原本は太さを変えられる字体で既定が 100(一番細い)。そのままだと 960x540 の窓で細い線が消えたので、tools/subset_font.py が 400 に固める
+	var font := load(Kit.FONT) as FontFile
+	eq(font.font_weight, 400, "字の太さ")
+	return true
+
+
 func test_project_default_font_is_bundled() -> bool:
 	eq(ProjectSettings.get_setting("gui/theme/custom_font"), Kit.FONT, "既定の字体")
 	eq((Kit.font() as Resource).resource_path, Kit.FONT, "_draw の字体")

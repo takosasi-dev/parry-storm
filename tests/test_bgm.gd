@@ -57,9 +57,14 @@ func test_wav_shape_length_and_seam() -> bool:
 		ok(s.size() > 15 * RATE and s.size() < 40 * RATE, "%s: 15〜40 秒(%.1f 秒)" % [track, s.size() / float(RATE)])
 		ok(absf(s[0]) <= SEAM_MAX and absf(s[s.size() - 1]) <= SEAM_MAX, "%s: 継ぎ目(頭 %.4f・尻 %.4f)が 0 近く" % [track, s[0], s[s.size() - 1]])
 		var peak := 0.0
+		var sq := 0.0
 		for v: float in s:
 			peak = maxf(peak, absf(v))
-		ok(peak > 0.05 and peak < 0.4, "%s: 鳴っていて大きすぎない(最大 %.3f)" % [track, peak])
+			sq += v * v
+		var rms_db := linear_to_db(sqrt(sq / s.size()))
+		# 0.5.2: 兄弟のゲームの曲(RMS −17〜−19 dBFS)に揃えた。0.5.1 までは −37 で小さすぎた(窓で聞くと聞こえない)
+		ok(rms_db > -20.0 and rms_db < -16.0, "%s: RMS が −18 dBFS 前後(%.2f)" % [track, rms_db])
+		ok(peak <= 0.9, "%s: 最大が −1 dBFS 以下(%.3f)" % [track, peak])
 	return true
 
 

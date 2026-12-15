@@ -17,6 +17,7 @@ from pathlib import Path
 
 from fontTools import subset
 from fontTools.ttLib import TTFont
+from fontTools.varLib import instancer
 
 ROOT = Path(__file__).resolve().parents[1]
 URL = "https://raw.githubusercontent.com/google/fonts/295d98a7a0c17c68f1341eaeea354e7960ea70d3/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf"
@@ -24,6 +25,7 @@ SHA = "c2f3b4d463500a2ddcd3849cded1fceeb9fd6d1c32e6cbecd568453ba50fc68f"
 SRC = ROOT / "tools" / "font_src" / "NotoSansJP.ttf"
 OUT = ROOT / "assets" / "fonts" / "NotoSansJP-Subset.ttf"
 SOURCES = ["core/strings.gd", "core/stage_store.gd", "core/pattern_store.gd"]  # tests/test_font.gd と同じ
+WEIGHT = 400  # 字の太さ(Regular)。tests/test_font.gd と同じ
 ASCII = "".join(chr(c) for c in range(0x20, 0x7F))
 
 
@@ -52,6 +54,8 @@ def main() -> None:
     subsetter = subset.Subsetter(options)
     subsetter.populate(unicodes=[ord(c) for c in want])
     subsetter.subset(font)
+    # 原本は太さを変えられる字体で、既定が一番細い 100。そのままだと 960x540 の窓で細い線が消える(2026-12-15 に窓で見た。「初期」が「初斯」に)ので、400 に固める
+    font = instancer.instantiateVariableFont(font, {"wght": WEIGHT}, updateFontNames=True)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     font.save(OUT)
     missing = sorted(c for c in want if ord(c) not in font.getBestCmap())

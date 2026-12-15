@@ -5,6 +5,7 @@ extends Node
 
 const TRACKS: Array = ["title", "area1", "area2", "area3", "area4"]
 const BUS := "Bgm"
+const B := preload("res://core/balance.gd")
 
 var dir := "res://assets/bgm/"
 var streams := {}  # 曲の名前 → AudioStreamWAV(読めた曲だけ)
@@ -54,6 +55,8 @@ func stop() -> void:
 
 
 ## 母線 bus_name が無ければ作って Master へ送る(効果音の Sfx もここで作る)。母線の番号を返す。
+## Master の出口に上限(HardLimiter、MASTER_CEILING_DB)を 1 つだけ置く。0.5.2 で曲を RMS −18 dBFS 前後まで上げたので、
+## 効果音(母線 Sfx の上限 −1 dBFS)と曲の山が重なると和が 1 を超えうる(既定の音量で最大 約 1.3)。
 static func bus(bus_name: String) -> int:
 	var i := AudioServer.get_bus_index(bus_name)
 	if i < 0:
@@ -61,4 +64,11 @@ static func bus(bus_name: String) -> int:
 		i = AudioServer.get_bus_count() - 1
 		AudioServer.set_bus_name(i, bus_name)
 		AudioServer.set_bus_send(i, "Master")
+	var has_limiter := false
+	for k in AudioServer.get_bus_effect_count(0):
+		has_limiter = has_limiter or AudioServer.get_bus_effect(0, k) is AudioEffectHardLimiter
+	if not has_limiter:
+		var lim := AudioEffectHardLimiter.new()
+		lim.ceiling_db = B.MASTER_CEILING_DB
+		AudioServer.add_bus_effect(0, lim)
 	return i
